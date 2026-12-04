@@ -1,0 +1,52 @@
+import 'package:shared_preferences/shared_preferences.dart';
+
+const kStages = ['ابتدائي', 'إعدادي', 'ثانوي', 'جامعة'];
+const kSubjects = ['الرياضيات', 'العلوم', 'اللغة العربية', 'الإنجليزي'];
+
+class Store {
+  static late SharedPreferences p;
+  static Future<void> init() async => p = await SharedPreferences.getInstance();
+
+  static String get stage => p.getString('stage') ?? kStages[0];
+  static set stage(String v) => p.setString('stage', v);
+
+  static bool get dhikrOn => p.getBool('dhikr_on') ?? true;
+  static set dhikrOn(bool v) => p.setBool('dhikr_on', v);
+
+  static String keyOf(String provider) => p.getString('key_$provider') ?? '';
+  static void setKey(String provider, String v) => p.setString('key_$provider', v.trim());
+
+  static int points(String subject) => p.getInt('pts_$subject') ?? 0;
+  static void addPoint(String subject, [int n = 1]) {
+    p.setInt('pts_$subject', points(subject) + n);
+    _touchToday();
+  }
+
+  static int get totalPoints => kSubjects.fold(0, (a, s) => a + points(s));
+
+  static String _today() {
+    final d = DateTime.now();
+    return '${d.year}-${d.month}-${d.day}';
+  }
+
+  static List<String> get days => p.getStringList('days') ?? [];
+
+  static void _touchToday() {
+    final d = days;
+    if (!d.contains(_today())) {
+      d.add(_today());
+      p.setStringList('days', d);
+    }
+  }
+
+  static int get streak {
+    final d = days.toSet();
+    var n = 0;
+    var cur = DateTime.now();
+    while (d.contains('${cur.year}-${cur.month}-${cur.day}')) {
+      n++;
+      cur = cur.subtract(const Duration(days: 1));
+    }
+    return n;
+  }
+}
