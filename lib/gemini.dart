@@ -31,7 +31,8 @@ class Provider {
   final String url; // OpenAI-compatible chat/completions (أو gemini)
   final List<String> models;
   final String how; // إزاي نجيب المفتاح مجاناً
-  const Provider(this.id, this.name, this.url, this.models, this.how);
+  final bool keyless; // شغّال من غير مفتاح
+  const Provider(this.id, this.name, this.url, this.models, this.how, {this.keyless = false});
 }
 
 /// الترتيب هنا هو ترتيب الـ fallback. أي مزوّد مفتاحه فاضي بيتخطّى.
@@ -55,16 +56,27 @@ const kProviders = <Provider>[
       ['meta-llama/Llama-3.3-70B-Instruct', 'Qwen/Qwen2.5-72B-Instruct'], 'huggingface.co/settings/tokens'),
   Provider('cloudflare', 'Cloudflare Workers AI (ACCOUNT_ID:TOKEN)', 'cloudflare',
       ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct'], 'dash.cloudflare.com > AI > Workers AI'),
+  Provider('zai', 'Z.ai (GLM)', 'https://api.z.ai/api/paas/v4/chat/completions',
+      ['glm-4.5-flash'], 'z.ai/manage-apikey/apikey-list'),
+  Provider('siliconflow', 'SiliconFlow', 'https://api.siliconflow.com/v1/chat/completions',
+      ['Qwen/Qwen2.5-7B-Instruct', 'THUDM/glm-4-9b-chat'], 'cloud.siliconflow.com/account/ak'),
+  Provider('cohere', 'Cohere', 'https://api.cohere.ai/compatibility/v1/chat/completions',
+      ['command-r7b-12-2024', 'command-a-03-2025'], 'dashboard.cohere.com/api-keys (Trial)'),
   Provider('together', 'Together', 'https://api.together.xyz/v1/chat/completions',
       ['meta-llama/Llama-3.3-70B-Instruct-Turbo-Free'], 'api.together.ai'),
+  // من غير مفتاح (احتياطي أخير)
+  Provider('pollinations', 'Pollinations', 'https://text.pollinations.ai/openai', ['openai', 'mistral'],
+      'من غير مفتاح', keyless: true),
 ];
 
 String keyFor(String id) {
+  if (kProviders.any((p) => p.id == id && p.keyless)) return Store.keyOf(id).isNotEmpty ? Store.keyOf(id) : 'none';
   final u = Store.keyOf(id);
   return u.isNotEmpty ? u : (_builtKeys[id] ?? '');
 }
 
-bool get hasKey => kProviders.any((p) => keyFor(p.id).isNotEmpty);
+bool get hasKey => kProviders.any((p) => !p.keyless && keyFor(p.id).isNotEmpty);
+bool get canAsk => kProviders.any((p) => keyFor(p.id).isNotEmpty);
 
 String _clean(String s) =>
     s.replaceAll('**', '').replaceAll(RegExp(r'^\s*[*#]+\s', multiLine: true), '- ').trim();
@@ -145,7 +157,7 @@ Future<String?> _call(Provider p, List<ChatMsg> h, String system, String key) {
 
 /// بيجرّب المزوّدين بالترتيب وبيتحوّل تلقائي لو حصل خطأ أو انتهت الحصة.
 Future<String> askAI(List<ChatMsg> history, String system) async {
-  if (!hasKey) {
+  if (!canAsk) {
     return 'الخدمة الذكية لسه مش متوصلة: محتاجة مفتاح مجاني. افتح الإعدادات وضيف مفتاح لأي مزوّد.';
   }
   for (final p in kProviders) {
