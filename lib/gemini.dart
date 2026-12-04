@@ -22,7 +22,8 @@ class ChatMsg {
   final bool user;
   final String text;
   final String? url;
-  ChatMsg(this.user, this.text, {this.url});
+  final String? localPath; // فيديو اتعمل على الموبايل
+  ChatMsg(this.user, this.text, {this.url, this.localPath});
 }
 
 /// مزوّد ذكاء اصطناعي: لإضافة واحد جديد ضيف سطر في kProviders بس.

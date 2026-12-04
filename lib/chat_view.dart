@@ -2,6 +2,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:video_player/video_player.dart';
+import 'slideshow.dart';
 import 'video_studio.dart';
 import 'gemini.dart';
 import 'store.dart';
@@ -85,6 +87,21 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
           _msgs.add(ChatMsg(false, 'تمام! ارفع صورة أو أكتر بزرار الصور اللي جنب خانة الكتابة، واكتب فكرة الفيديو، وأنا أكتب الوصف وأجرّب أولّد الفيديو.'));
           _busy = false;
         });
+        return;
+      }
+      // فيديو طويل من الصور بيتعمل على الموبايل (لحد دقيقة أو أكتر) — من غير إنترنت.
+      if (wantsPhotoVideo(text) && !wantsMotionClip(text)) {
+        final secs = requestedSeconds(text);
+        final made = await makePhotoVideo(images, text, secs);
+        if (!mounted) return;
+        setState(() {
+          _msgs.add(made != null
+              ? ChatMsg(false, 'الفيديو جاهز: ${made.title} — مدته حوالي $secs ثانية، وفيه موسيقى وانتقالات.',
+                  localPath: made.path)
+              : ChatMsg(false, 'مش قادر أطلع الفيديو دلوقتي، جرّب تاني بعد شوية.'));
+          _busy = false;
+        });
+        _toBottom();
         return;
       }
       final r = await runVideoPipeline(images, text);
@@ -224,10 +241,97 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           SelectableText(m.text, style: TextStyle(color: user ? Colors.white : kInk, fontSize: 15.5, height: 1.5)),
+          if (m.localPath != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: LocalVideo(path: m.localPath!),
+            ),
           if (m.url != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: GoldButton(label: 'افتح الفيديو', onTap: () => launchUrl(Uri.parse(m.url!), mode: LaunchMode.externalApplication)),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+
+/// مشغّل فيديو صغير جوه الشات للفيديو اللي اتعمل على الموبايل.
+class LocalVideo extends StatefulWidget {
+  final String path;
+  const LocalVideo({super.key, required this.path});
+  @override
+  State<LocalVideo> createState() => _LocalVideoState();
+}
+
+class _LocalVideoState extends State<LocalVideo> {
+  VideoPlayerController? _c;
+  bool _ready = false;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _init();
+  }
+
+  Future<void> _init() async {
+    try {
+      final c = VideoPlayerController.file(File(widget.path));
+      await c.initialize();
+      await c.setLooping(true);
+      if (!mounted) {
+        c.dispose();
+        return;
+      }
+      setState(() {
+        _c = c;
+        _ready = true;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_failed) {
+      return const Text('الفيديو اتعمل بس مش قادر أشغّله هنا.', style: TextStyle(color: kInk, fontSize: 14));
+    }
+    if (!_ready) {
+      return const SizedBox(
+        height: 40,
+        child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: kGoldDark))),
+      );
+    }
+    final c = _c!;
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          if (c.value.isPlaying) {
+            c.pause();
+          } else {
+            c.play();
+          }
+        });
+      },
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Stack(alignment: Alignment.center, children: [
+          AspectRatio(aspectRatio: c.value.aspectRatio == 0 ? 1 : c.value.aspectRatio, child: VideoPlayer(c)),
+          if (!c.value.isPlaying)
+            Container(
+              decoration: const BoxDecoration(color: Colors.black38, shape: BoxShape.circle),
+              padding: const EdgeInsets.all(10),
+              child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 30),
             ),
         ]),
       ),

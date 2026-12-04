@@ -20,9 +20,9 @@ Map<String, dynamic> _file(String path) => {
 
 final kVideoSources = <VideoSource>[
   VideoSource('LTX Video', 'https://lightricks-ltx-video-distilled.hf.space', 'image_to_video',
-      (img, p) => [p, 'worst quality, blurry, jittery', img, null, 512, 512, 'image-to-video', 2, 9, 42, true, 1, true]),
+      (img, p) => [p, 'worst quality, blurry, jittery', img, null, 512, 512, 'image-to-video', 5, 9, 42, true, 1, true]),
   VideoSource('Wan 2.1 Fast', 'https://multimodalart-wan2-1-fast.hf.space', 'generate_video',
-      (img, p) => [img, p, 512, 512, 'blurry, low quality, watermark', 2, 1, 4, 42, true]),
+      (img, p) => [img, p, 512, 512, 'blurry, low quality, watermark', 3.4, 1, 4, 42, true]),
 ];
 
 String _hfToken() => keyFor('huggingface');
