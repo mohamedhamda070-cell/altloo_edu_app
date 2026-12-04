@@ -13,6 +13,27 @@ class Store {
   static bool get dhikrOn => p.getBool('dhikr_on') ?? true;
   static set dhikrOn(bool v) => p.setBool('dhikr_on', v);
 
+  static String get deviceId {
+    var v = p.getString('device_id') ?? '';
+    if (v.isEmpty) {
+      v = 'd${DateTime.now().microsecondsSinceEpoch}${(1000 + (DateTime.now().millisecond))}';
+      p.setString('device_id', v);
+    }
+    return v;
+  }
+
+  static String get myInviteCode => p.getString('invite_code') ?? '';
+  static set myInviteCode(String v) => p.setString('invite_code', v);
+
+  static String get myInviter => p.getString('inviter') ?? '';
+  static set myInviter(String v) => p.setString('inviter', v);
+
+  static int get inviteCountLocal => p.getInt('invite_count') ?? 0;
+  static set inviteCountLocal(int v) => p.setInt('invite_count', v);
+
+  static bool get unlocked => p.getBool('unlocked') ?? false;
+  static set unlocked(bool v) => p.setBool('unlocked', v);
+
   /// رسالة الترحيب بتظهر مرة واحدة بس
   static bool get welcomeShown => p.getBool('welcome_shown') ?? false;
   static set welcomeShown(bool v) => p.setBool('welcome_shown', v);

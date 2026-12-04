@@ -57,6 +57,10 @@ class _ShellState extends State<Shell> {
 
   @override
   Widget build(BuildContext context) {
+    // نظام الدعوات: شاشة واحدة هادية لحد ما العدد المطلوب يوصل.
+    if (invitesEnabled && !isUnlocked) {
+      return InviteGate(onUnlocked: () => setState(() {}));
+    }
     final pages = <Widget>[
       HomePage(onSubject: (s) => _openTutor(s, 'عايز أذاكر $s'), onTutor: () => setState(() => _tab = 1), onDhikr: () => setState(() => _tab = 4)),
       ChatView(
