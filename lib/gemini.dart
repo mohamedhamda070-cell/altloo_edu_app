@@ -45,6 +45,8 @@ const kProviders = <Provider>[
       ['llama-3.3-70b', 'llama3.1-8b'], 'cloud.cerebras.ai'),
   Provider('openrouter', 'OpenRouter', 'https://openrouter.ai/api/v1/chat/completions',
       ['openrouter/free', 'meta-llama/llama-3.3-70b-instruct:free'], 'openrouter.ai/keys'),
+  Provider('perplexity', 'Perplexity', 'https://api.perplexity.ai/chat/completions',
+      ['sonar'], 'perplexity.ai/settings/api (مدفوع — محتاج بطاقة)'),
   Provider('mistral', 'Mistral', 'https://api.mistral.ai/v1/chat/completions',
       ['mistral-small-latest', 'open-mistral-nemo'], 'console.mistral.ai (Experiment plan)'),
   Provider('sambanova', 'SambaNova', 'https://api.sambanova.ai/v1/chat/completions',
