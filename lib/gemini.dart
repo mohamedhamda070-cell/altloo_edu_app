@@ -159,7 +159,7 @@ Future<String?> _call(Provider p, List<ChatMsg> h, String system, String key) {
 /// بيجرّب المزوّدين بالترتيب وبيتحوّل تلقائي لو حصل خطأ أو انتهت الحصة.
 Future<String> askAI(List<ChatMsg> history, String system) async {
   if (!canAsk) {
-    return 'الخدمة الذكية لسه مش متوصلة: محتاجة مفتاح مجاني. افتح الإعدادات وضيف مفتاح لأي مزوّد.';
+    return 'مش قادر أرد دلوقتي، جرّب تاني بعد شوية.';
   }
   for (final p in kProviders) {
     final key = keyFor(p.id);
@@ -169,14 +169,14 @@ Future<String> askAI(List<ChatMsg> history, String system) async {
       if (t != null && t.trim().isNotEmpty) return _clean(t);
     } catch (_) {}
   }
-  return 'مقدرتش أرد دلوقتي، يمكن وصلنا لحد الاستخدام المجاني أو النت ضعيف. جرّب كمان شوية.';
+  return 'مش قادر أرد دلوقتي، جرّب تاني بعد شوية.';
 }
 
 String tutorSystem(String stage, String? subject) =>
     'أنت «المدرّس الذكي» في تطبيق «منصة التلو للذكاء الاصطناعي» لطلاب مصريين. '
     'الطالب في المرحلة: $stage${subject != null ? ' والمادة: $subject' : ''}. '
     'اشرح بالعربي المصري المبسّط خطوة بخطوة بأمثلة قصيرة، واسأل الطالب سؤال فهم في الآخر. '
-    'لو سأل عن بحث، اديله خطوات وأفكار ومصادر عامة. خلي الرد مختصر ومنظّم من غير رموز markdown.';
+    'لو سأل عن بحث، اديله خطوات وأفكار ومصادر عامة. خلي الرد مختصر ومنظّم من غير رموز markdown. ما تذكرش أي اسم موديل أو شركة أو منصة ذكاء اصطناعي، قول بس إنك جزء من منصة التلو.';
 
 const assistantSystem =
     'أنت «المساعد الذكي» في تطبيق «منصة التلو للذكاء الاصطناعي». بتساعد الطالب في تنظيم يومه والمذاكرة '

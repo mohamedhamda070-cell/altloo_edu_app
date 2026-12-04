@@ -93,7 +93,7 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
         _msgs.add(ChatMsg(false, 'وصف الفيديو:\n${r.description}'));
         _msgs.add(r.videoUrl != null
             ? ChatMsg(false, 'الفيديو جاهز.', url: r.videoUrl)
-            : ChatMsg(false, 'توليد الفيديو نفسه مش متاح حالياً (المنصات المجانية مشغولة أو محتاجة مفتاح Hugging Face من الإعدادات). الوصف فوق جاهز تستخدمه في أي أداة فيديو.'));
+            : ChatMsg(false, 'مش قادر أطلع الفيديو دلوقتي، جرّب تاني بعد شوية. الوصف فوق جاهز.'));
         _busy = false;
       });
       _toBottom();

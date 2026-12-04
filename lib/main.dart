@@ -270,11 +270,15 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
+  bool _admin = false; // لوحة المطوّر: ضغطة مطوّلة على عنوان الإعدادات
   final _ctrls = {for (final p in kProviders) p.id: TextEditingController(text: Store.keyOf(p.id))};
   @override
   Widget build(BuildContext context) {
     return ListView(padding: EdgeInsets.zero, children: [
-      const GoldHeader(title: 'الإعدادات', subtitle: 'تذكير الذكر الصوتي ومزوّدين الذكاء الاصطناعي'),
+      GestureDetector(
+        onLongPress: () => setState(() => _admin = !_admin),
+        child: const GoldHeader(title: 'الإعدادات', subtitle: 'تذكير الذكر الصوتي'),
+      ),
       Padding(
         padding: const EdgeInsets.all(16),
         child: Column(children: [
@@ -305,6 +309,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ]),
             ]),
           ),
+          if (_admin)
           GoldCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('مزوّدين الذكاء الاصطناعي (مجاني)', style: TextStyle(fontWeight: FontWeight.w800, color: kInk)),
