@@ -1,4 +1,8 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'video_studio.dart';
 import 'gemini.dart';
 import 'store.dart';
 import 'theme.dart';
@@ -13,6 +17,7 @@ class ChatView extends StatefulWidget {
   final String welcome;
   final String? pendingPrompt;
   final int pendingNonce;
+  final bool allowImages;
   const ChatView({
     super.key,
     required this.title,
@@ -24,6 +29,7 @@ class ChatView extends StatefulWidget {
     this.progressSubject,
     this.pendingPrompt,
     this.pendingNonce = 0,
+    this.allowImages = false,
   });
   @override
   State<ChatView> createState() => _ChatViewState();
@@ -35,6 +41,7 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
   final _scroll = ScrollController();
   bool _busy = false;
   int _lastNonce = 0;
+  final List<File> _imgs = [];
 
   @override
   bool get wantKeepAlive => true;
@@ -55,15 +62,43 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
     }
   }
 
+  Future<void> _pickImages() async {
+    final files = await ImagePicker().pickMultiImage(maxWidth: 1280, imageQuality: 85);
+    if (files.isNotEmpty) setState(() => _imgs.addAll(files.map((f) => File(f.path))));
+  }
+
   Future<void> _send(String text) async {
     text = text.trim();
-    if (text.isEmpty || _busy) return;
+    if ((text.isEmpty && _imgs.isEmpty) || _busy) return;
     _ctrl.clear();
+    final images = List<File>.from(_imgs);
+    final wantsVideo = widget.allowImages && (images.isNotEmpty || text.contains('فيديو'));
     setState(() {
-      _msgs.add(ChatMsg(true, text));
+      _msgs.add(ChatMsg(true, text.isEmpty ? '(صور مرفقة: ${images.length})' : text));
+      _imgs.clear();
       _busy = true;
     });
     _toBottom();
+    if (wantsVideo) {
+      if (images.isEmpty) {
+        setState(() {
+          _msgs.add(ChatMsg(false, 'تمام! ارفع صورة أو أكتر بزرار الصور اللي جنب خانة الكتابة، واكتب فكرة الفيديو، وأنا أكتب الوصف وأجرّب أولّد الفيديو.'));
+          _busy = false;
+        });
+        return;
+      }
+      final r = await runVideoPipeline(images, text);
+      if (!mounted) return;
+      setState(() {
+        _msgs.add(ChatMsg(false, 'وصف الفيديو:\n${r.description}'));
+        _msgs.add(r.videoUrl != null
+            ? ChatMsg(false, 'الفيديو جاهز.', url: r.videoUrl)
+            : ChatMsg(false, 'توليد الفيديو نفسه مش متاح حالياً (المنصات المجانية مشغولة أو محتاجة مفتاح Hugging Face من الإعدادات). الوصف فوق جاهز تستخدمه في أي أداة فيديو.'));
+        _busy = false;
+      });
+      _toBottom();
+      return;
+    }
     final reply = await askAI(_msgs.where((m) => m != _msgs.first).toList(), widget.system());
     if (!mounted) return;
     setState(() {
@@ -124,7 +159,22 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
         decoration: BoxDecoration(color: Colors.white, boxShadow: [
           BoxShadow(color: kGoldDark.withOpacity(0.12), blurRadius: 10, offset: const Offset(0, -3))
         ]),
-        child: Row(children: [
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (_imgs.isNotEmpty)
+            SizedBox(
+              height: 56,
+              child: ListView(scrollDirection: Axis.horizontal, children: [
+                for (final f in _imgs)
+                  Container(
+                    width: 56,
+                    margin: const EdgeInsets.only(left: 6, bottom: 6),
+                    child: ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.file(f, fit: BoxFit.cover)),
+                  ),
+              ]),
+            ),
+          Row(children: [
+          if (widget.allowImages)
+            IconButton(onPressed: _pickImages, icon: const Icon(Icons.add_photo_alternate, color: kGoldDark)),
           Expanded(
             child: TextField(
               controller: _ctrl,
@@ -152,6 +202,7 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
             ),
           ),
         ]),
+        ]),
       ),
     ]);
   }
@@ -171,8 +222,14 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
           border: user ? null : Border.all(color: kGold.withOpacity(0.5)),
           boxShadow: kShadow,
         ),
-        child: SelectableText(m.text,
-            style: TextStyle(color: user ? Colors.white : kInk, fontSize: 15.5, height: 1.5)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SelectableText(m.text, style: TextStyle(color: user ? Colors.white : kInk, fontSize: 15.5, height: 1.5)),
+          if (m.url != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: GoldButton(label: 'افتح الفيديو', onTap: () => launchUrl(Uri.parse(m.url!), mode: LaunchMode.externalApplication)),
+            ),
+        ]),
       ),
     );
   }

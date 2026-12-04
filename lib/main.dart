@@ -77,7 +77,8 @@ class _ShellState extends State<Shell> {
         hint: 'اكتب للمساعد الذكي...',
         welcome: 'أهلاً! أنا المساعد الذكي. أقدر أنظّم يومك، أساعدك تذاكر، وأجاوب على أسئلتك.',
         system: () => assistantSystem,
-        quick: const ['ذاكرلي الدرس', 'نظّم يومي', 'لخصلي البحث'],
+        quick: const ['ذاكرلي الدرس', 'نظّم يومي', 'لخصلي البحث', 'اعملي فيديو من صوري'],
+        allowImages: true,
       ),
       const SettingsPage(),
     ];

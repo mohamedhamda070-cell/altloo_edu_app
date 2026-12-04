@@ -21,7 +21,8 @@ final Map<String, String> _builtKeys = _builtIn();
 class ChatMsg {
   final bool user;
   final String text;
-  ChatMsg(this.user, this.text);
+  final String? url;
+  ChatMsg(this.user, this.text, {this.url});
 }
 
 /// مزوّد ذكاء اصطناعي: لإضافة واحد جديد ضيف سطر في kProviders بس.
