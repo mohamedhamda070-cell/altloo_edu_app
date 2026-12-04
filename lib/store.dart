@@ -13,6 +13,14 @@ class Store {
   static bool get dhikrOn => p.getBool('dhikr_on') ?? true;
   static set dhikrOn(bool v) => p.setBool('dhikr_on', v);
 
+  /// رسالة الترحيب بتظهر مرة واحدة بس
+  static bool get welcomeShown => p.getBool('welcome_shown') ?? false;
+  static set welcomeShown(bool v) => p.setBool('welcome_shown', v);
+
+  /// الرد بالصوت في المساعد الذكي
+  static bool get voiceOn => p.getBool('voice_on') ?? true;
+  static set voiceOn(bool v) => p.setBool('voice_on', v);
+
   static String keyOf(String provider) => p.getString('key_$provider') ?? '';
   static void setKey(String provider, String v) => p.setString('key_$provider', v.trim());
 
