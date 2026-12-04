@@ -5,6 +5,10 @@ import 'dhikr.dart';
 import 'gemini.dart';
 import 'store.dart';
 import 'theme.dart';
+import 'voice.dart';
+import 'invite.dart';
+import 'invite_gate.dart';
+import 'support.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -62,7 +66,7 @@ class _ShellState extends State<Shell> {
       return InviteGate(onUnlocked: () => setState(() {}));
     }
     final pages = <Widget>[
-      HomePage(onSubject: (s) => _openTutor(s, 'عايز أذاكر $s'), onTutor: () => setState(() => _tab = 1), onDhikr: () => setState(() => _tab = 4)),
+      HomePage(onSubject: (s) => _openTutor(s, 'عايز أذاكر $s'), onTutor: () => setState(() => _tab = 1), onDhikr: () => setState(() => _tab = 5)),
       ChatView(
         title: 'المدرّس الذكي',
         subtitle: 'اسأل أي سؤال في أي مادة',
@@ -85,6 +89,7 @@ class _ShellState extends State<Shell> {
         quick: const ['ذاكرلي الدرس', 'نظّم يومي', 'لخصلي البحث', 'اعملي فيديو من صوري'],
         allowImages: true,
       ),
+      const SupportPage(),
       const SettingsPage(),
     ];
     return Scaffold(
@@ -105,6 +110,7 @@ class _ShellState extends State<Shell> {
             NavigationDestination(icon: Icon(Icons.school_outlined), selectedIcon: Icon(Icons.school, color: kGoldDark), label: 'المدرّس'),
             NavigationDestination(icon: Icon(Icons.bar_chart_outlined), selectedIcon: Icon(Icons.bar_chart, color: kGoldDark), label: 'التقدّم'),
             NavigationDestination(icon: Icon(Icons.auto_awesome_outlined), selectedIcon: Icon(Icons.auto_awesome, color: kGoldDark), label: 'المساعد الذكي'),
+            NavigationDestination(icon: Icon(Icons.support_agent_outlined), selectedIcon: Icon(Icons.support_agent, color: kGoldDark), label: 'خدمة الطلاب'),
             NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings, color: kGoldDark), label: 'الإعدادات'),
           ],
         ),
@@ -277,11 +283,40 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   bool _admin = false; // لوحة المطوّر: ضغطة مطوّلة على عنوان الإعدادات
   final _ctrls = {for (final p in kProviders) p.id: TextEditingController(text: Store.keyOf(p.id))};
+  Future<void> _ownerEntry() async {
+    if (Store.adminKey.isNotEmpty) {
+      setState(() => _admin = !_admin);
+      return;
+    }
+    final c = TextEditingController();
+    final key = await showDialog<String>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('مفتاح المالك'),
+          content: TextField(controller: c, obscureText: true, autofocus: true),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+            TextButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('دخول')),
+          ],
+        ),
+      ),
+    );
+    if (key == null || key.trim().isEmpty) return;
+    if (await verifyAdminKey(key)) {
+      Store.adminKey = key.trim();
+      if (mounted) setState(() => _admin = true);
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('المفتاح مش صح')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListView(padding: EdgeInsets.zero, children: [
       GestureDetector(
-        onLongPress: () => setState(() => _admin = !_admin),
+        onLongPress: _ownerEntry,
         child: const GoldHeader(title: 'الإعدادات', subtitle: 'تذكير الذكر الصوتي'),
       ),
       Padding(
@@ -301,6 +336,27 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ]),
           ),
+          GoldCard(
+            child: Row(children: [
+              const Expanded(
+                child: Text('الرد الصوتي', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: kInk)),
+              ),
+              Switch(
+                value: Store.voiceOn,
+                onChanged: (v) => setState(() {
+                  Store.voiceOn = v;
+                  if (!v) Voice.stop();
+                }),
+              ),
+            ]),
+          ),
+          if (_admin && Store.adminKey.isNotEmpty)
+            GoldCard(
+              child: GoldButton(
+                label: 'لوحة المالك',
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminPage())),
+              ),
+            ),
           GoldCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('كل ٣٠ دقيقة أثناء استخدام التطبيق', style: TextStyle(fontWeight: FontWeight.w800, color: kInk)),

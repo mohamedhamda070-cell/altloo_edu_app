@@ -1,38 +1,103 @@
--- مخطط نظام الدعوات لمنصة تلو — شغّله مرة واحدة في Supabase (SQL Editor).
--- الخطة المجانية كفاية: الجداول صغيرة جداً.
+-- مخطط منصة تلو (دعوات + دعم الطلاب + لوحة المالك). شغّله مرة واحدة في Supabase SQL Editor. مجاني.
+-- الجداول مقفولة تماماً على الـanon key. كل حاجة بتتم من خلال دوال (RPC)،
+-- ولوحة المالك محمية بمفتاح المالك المتخزن في جدول tloo_admin (مش في التطبيق).
 
 create table if not exists tloo_users (
-  id text primary key,              -- device id
-  code text unique not null,        -- كود الدعوة بتاع المستخدم
+  id text primary key,
+  code text unique not null,
+  name text,
+  invited_by text,
   created_at timestamptz default now()
 );
-
 create table if not exists tloo_invites (
-  invitee_id text primary key,      -- كل جهاز بيتحسب مرة واحدة بس
-  inviter_code text not null,       -- كود اللي دعاه
+  invitee_id text primary key,
+  inviter_code text not null,
   created_at timestamptz default now()
 );
-
+create table if not exists tloo_messages (
+  id bigserial primary key,
+  user_id text not null,
+  from_admin boolean not null default false,
+  body text not null,
+  created_at timestamptz default now()
+);
+create table if not exists tloo_admin (secret text not null);
 create index if not exists tloo_invites_inviter_idx on tloo_invites (inviter_code);
+create index if not exists tloo_messages_user_idx on tloo_messages (user_id, id);
 
 alter table tloo_users enable row level security;
 alter table tloo_invites enable row level security;
+alter table tloo_messages enable row level security;
+alter table tloo_admin enable row level security;
+-- مفيش policies للـanon = مفيش وصول مباشر للجداول.
 
--- صلاحيات لطالب واحد بيستخدم الـanon key من التطبيق
-drop policy if exists "anon insert users" on tloo_users;
-create policy "anon insert users" on tloo_users for insert to anon with check (true);
+create or replace function tloo_register(p_id text, p_code text, p_name text default null) returns void
+language sql security definer set search_path = public as $$
+  insert into tloo_users(id, code, name) values (p_id, p_code, p_name)
+  on conflict (id) do update set name = coalesce(excluded.name, tloo_users.name);
+$$;
 
-drop policy if exists "anon update users" on tloo_users;
-create policy "anon update users" on tloo_users for update to anon using (true) with check (true);
+create or replace function tloo_redeem(p_id text, p_code text) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from tloo_users where code = p_code) then return false; end if;
+  if exists (select 1 from tloo_users where id = p_id and code = p_code) then return false; end if;
+  insert into tloo_invites(invitee_id, inviter_code) values (p_id, p_code) on conflict do nothing;
+  update tloo_users set invited_by = p_code where id = p_id and invited_by is null;
+  return true;
+end $$;
 
-drop policy if exists "anon read users" on tloo_users;
-create policy "anon read users" on tloo_users for select to anon using (true);
+create or replace function tloo_count(p_code text) returns int
+language sql security definer set search_path = public as $$
+  select count(*)::int from tloo_invites where inviter_code = p_code;
+$$;
 
-drop policy if exists "anon insert invites" on tloo_invites;
-create policy "anon insert invites" on tloo_invites for insert to anon with check (true);
+create or replace function tloo_send(p_id text, p_body text) returns void
+language sql security definer set search_path = public as $$
+  insert into tloo_messages(user_id, from_admin, body)
+  select p_id, false, left(p_body, 2000) where exists (select 1 from tloo_users where id = p_id);
+$$;
 
-drop policy if exists "anon update invites" on tloo_invites;
-create policy "anon update invites" on tloo_invites for update to anon using (true) with check (true);
+create or replace function tloo_inbox(p_id text) returns table(id bigint, from_admin boolean, body text, created_at timestamptz)
+language sql security definer set search_path = public as $$
+  select id, from_admin, body, created_at from tloo_messages where user_id = p_id order by id;
+$$;
 
-drop policy if exists "anon read invites" on tloo_invites;
-create policy "anon read invites" on tloo_invites for select to anon using (true);
+create or replace function tloo_is_admin(p_secret text) returns boolean
+language sql security definer set search_path = public as $$
+  select exists (select 1 from tloo_admin where secret = p_secret);
+$$;
+
+create or replace function tloo_admin_stats(p_secret text) returns json
+language plpgsql security definer set search_path = public as $$
+begin
+  if not tloo_is_admin(p_secret) then raise exception 'denied'; end if;
+  return json_build_object(
+    'total', (select count(*) from tloo_users),
+    'users', coalesce((select json_agg(row_to_json(t)) from (
+      select u.id, u.code, u.name, u.created_at, u.invited_by,
+             (select count(*) from tloo_invites i where i.inviter_code = u.code) as invited_count,
+             (select count(*) from tloo_messages m where m.user_id = u.id and not m.from_admin) as msgs,
+             (select max(m.created_at) from tloo_messages m where m.user_id = u.id) as last_msg
+      from tloo_users u order by u.created_at desc limit 1000) t), '[]'::json));
+end $$;
+
+create or replace function tloo_admin_thread(p_secret text, p_user text) returns table(id bigint, from_admin boolean, body text, created_at timestamptz)
+language plpgsql security definer set search_path = public as $$
+begin
+  if not tloo_is_admin(p_secret) then raise exception 'denied'; end if;
+  return query select m.id, m.from_admin, m.body, m.created_at from tloo_messages m where m.user_id = p_user order by m.id;
+end $$;
+
+create or replace function tloo_admin_reply(p_secret text, p_user text, p_body text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not tloo_is_admin(p_secret) then raise exception 'denied'; end if;
+  insert into tloo_messages(user_id, from_admin, body) values (p_user, true, left(p_body, 2000));
+end $$;
+
+revoke all on function tloo_register, tloo_redeem, tloo_count, tloo_send, tloo_inbox, tloo_is_admin, tloo_admin_stats, tloo_admin_thread, tloo_admin_reply from public;
+grant execute on function tloo_register, tloo_redeem, tloo_count, tloo_send, tloo_inbox, tloo_is_admin, tloo_admin_stats, tloo_admin_thread, tloo_admin_reply to anon;
+
+-- مفتاح المالك: غيّره قبل التشغيل (أو بعده بـ update tloo_admin set secret = '...').
+-- insert into tloo_admin(secret) values ('ضع-مفتاح-المالك-هنا');

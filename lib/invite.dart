@@ -11,7 +11,7 @@ const String kSupabaseUrl = String.fromEnvironment('SUPABASE_URL', defaultValue:
 const String kSupabaseAnon = String.fromEnvironment('SUPABASE_ANON', defaultValue: '');
 
 /// عدد الدعوات المطلوبة لفتح المنصة — غيّر الرقم من هنا وبس.
-const int kInvitesRequired = 10;
+const int kInvitesRequired = 1;
 
 bool get invitesEnabled => kSupabaseUrl.isNotEmpty && kSupabaseAnon.isNotEmpty;
 
@@ -27,43 +27,56 @@ String _rand(int n) {
   return List.generate(n, (_) => chars[r.nextInt(chars.length)]).join();
 }
 
+Future<dynamic> rpc(String fn, Map<String, dynamic> args) async {
+  final res = await http
+      .post(Uri.parse('$kSupabaseUrl/rest/v1/rpc/$fn'), headers: _headers, body: jsonEncode(args))
+      .timeout(const Duration(seconds: 15));
+  if (res.statusCode != 200) throw Exception('rpc ${res.statusCode}');
+  return res.body.isEmpty ? null : jsonDecode(res.body);
+}
+
 /// كود المستخدم (بيتعمل مرة واحدة وبيتخزن على الجهاز).
 Future<String> myCode() async {
-  final saved = Store.myInviteCode;
-  if (saved.isNotEmpty) return saved;
-  final code = _rand(6);
-  Store.myInviteCode = code;
-  if (!invitesEnabled) return code;
-  try {
-    await http.post(
-      Uri.parse('$kSupabaseUrl/rest/v1/tloo_users'),
-      headers: {..._headers, 'Prefer': 'resolution=merge-duplicates,return=minimal'},
-      body: jsonEncode([
-        {'id': Store.deviceId, 'code': code}
-      ]),
-    ).timeout(const Duration(seconds: 12));
-  } catch (_) {}
+  var code = Store.myInviteCode;
+  if (code.isEmpty) {
+    code = _rand(6);
+    Store.myInviteCode = code;
+  }
+  await registerSelf();
   return code;
 }
 
-/// بيدخل كود صاحب الدعوة. بيرجّع true لو الكود اتحفظ (حتى لو الشبكة فشلت بنحاول تاني بعدين).
+Future<void> registerSelf() async {
+  if (!invitesEnabled || Store.myInviteCode.isEmpty) return;
+  try {
+    await rpc('tloo_register', {'p_id': Store.deviceId, 'p_code': Store.myInviteCode, 'p_name': null});
+    if (Store.myInviter.isNotEmpty && !Store.inviterSynced) {
+      final ok = await rpc('tloo_redeem', {'p_id': Store.deviceId, 'p_code': Store.myInviter});
+      if (ok == true) Store.inviterSynced = true;
+    }
+  } catch (_) {}
+}
+
+/// بيدخل كود صاحب الدعوة.
 Future<bool> redeemCode(String raw) async {
   final code = raw.trim().toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
   if (code.length < 4) return false;
   if (code == Store.myInviteCode) return false;
-  Store.myInviter = code;
-  if (!invitesEnabled) return true;
-  try {
-    await http.post(
-      Uri.parse('$kSupabaseUrl/rest/v1/tloo_invites'),
-      headers: {..._headers, 'Prefer': 'resolution=merge-duplicates,return=minimal'},
-      body: jsonEncode([
-        {'inviter_code': code, 'invitee_id': Store.deviceId}
-      ]),
-    ).timeout(const Duration(seconds: 12));
+  if (!invitesEnabled) {
+    Store.myInviter = code;
     return true;
+  }
+  try {
+    await registerSelf();
+    final ok = await rpc('tloo_redeem', {'p_id': Store.deviceId, 'p_code': code});
+    if (ok == true) {
+      Store.myInviter = code;
+      Store.inviterSynced = true;
+      return true;
+    }
+    return false;
   } catch (_) {
-    return true; // بنخليها محفوظة محلياً ونحاول تاني بعدين
+    return false;
   }
 }
 
@@ -71,14 +84,10 @@ Future<bool> redeemCode(String raw) async {
 Future<int> myInviteCount() async {
   if (!invitesEnabled) return Store.inviteCountLocal;
   try {
-    final res = await http.get(
-      Uri.parse('$kSupabaseUrl/rest/v1/tloo_invites?inviter_code=eq.${Store.myInviteCode}&select=invitee_id'),
-      headers: _headers,
-    ).timeout(const Duration(seconds: 12));
-    if (res.statusCode == 200) {
-      final list = jsonDecode(res.body) as List;
-      Store.inviteCountLocal = list.length;
-      return list.length;
+    final n = await rpc('tloo_count', {'p_code': Store.myInviteCode});
+    if (n is int) {
+      Store.inviteCountLocal = n;
+      return n;
     }
   } catch (_) {}
   return Store.inviteCountLocal;

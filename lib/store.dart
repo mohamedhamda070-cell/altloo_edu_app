@@ -31,6 +31,12 @@ class Store {
   static int get inviteCountLocal => p.getInt('invite_count') ?? 0;
   static set inviteCountLocal(int v) => p.setInt('invite_count', v);
 
+  static bool get inviterSynced => p.getBool('inviter_synced') ?? false;
+  static set inviterSynced(bool v) => p.setBool('inviter_synced', v);
+
+  static String get adminKey => p.getString('admin_key') ?? '';
+  static set adminKey(String v) => p.setString('admin_key', v);
+
   static bool get unlocked => p.getBool('unlocked') ?? false;
   static set unlocked(bool v) => p.setBool('unlocked', v);
 

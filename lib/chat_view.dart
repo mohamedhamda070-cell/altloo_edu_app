@@ -8,6 +8,7 @@ import 'video_studio.dart';
 import 'gemini.dart';
 import 'store.dart';
 import 'theme.dart';
+import 'voice.dart';
 
 class ChatView extends StatefulWidget {
   final String title;
@@ -44,6 +45,7 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
   final _ctrl = TextEditingController();
   final _scroll = ScrollController();
   bool _busy = false;
+  bool _listening = false;
   int _lastNonce = 0;
   final List<File> _imgs = [];
 
@@ -128,9 +130,29 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
       _msgs.add(ChatMsg(false, reply));
       _busy = false;
     });
+    Voice.speak(reply);
     final s = widget.progressSubject;
     if (s != null) Store.addPoint(s);
     _toBottom();
+  }
+
+  Future<void> _mic() async {
+    if (_listening) {
+      await Voice.stopListening();
+      setState(() => _listening = false);
+      return;
+    }
+    await Voice.stop();
+    setState(() => _listening = true);
+    final ok = await Voice.startListening((t) {
+      if (!mounted) return;
+      setState(() => _listening = false);
+      _send(t);
+    });
+    if (!ok && mounted) {
+      setState(() => _listening = false);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الميكروفون مش متاح، اتأكد من الإذن وجرّب تاني.')));
+    }
   }
 
   void _toBottom() {
@@ -214,7 +236,10 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          IconButton(
+            onPressed: _mic,
+            icon: Icon(_listening ? Icons.stop_circle : Icons.mic, color: _listening ? Colors.red : kGoldDark),
+          ),
           InkWell(
             onTap: () => _send(_ctrl.text),
             child: Container(
