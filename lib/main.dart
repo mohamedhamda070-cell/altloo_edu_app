@@ -9,6 +9,7 @@ import 'voice.dart';
 import 'invite.dart';
 import 'invite_gate.dart';
 import 'support.dart';
+import 'update.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,7 +33,7 @@ class EduApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      builder: (c, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
+      builder: (c, child) => Directionality(textDirection: TextDirection.rtl, child: UpdateGate(child: child!)),
       home: const Shell(),
     );
   }
@@ -62,7 +63,7 @@ class _ShellState extends State<Shell> {
   @override
   Widget build(BuildContext context) {
     // نظام الدعوات: شاشة واحدة هادية لحد ما العدد المطلوب يوصل.
-    if (invitesEnabled && !isUnlocked) {
+    if (kInviteGate && invitesEnabled && !isUnlocked) {
       return InviteGate(onUnlocked: () => setState(() {}));
     }
     final pages = <Widget>[
@@ -357,6 +358,30 @@ class _SettingsPageState extends State<SettingsPage> {
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminPage())),
               ),
             ),
+          GoldCard(
+            child: Row(children: [
+              const Expanded(
+                child: Text('الكوينز والاشتراك الشهري', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: kInk)),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                decoration: BoxDecoration(color: kSoft, borderRadius: BorderRadius.circular(12)),
+                child: const Text('قريباً', style: TextStyle(color: kGoldDark, fontWeight: FontWeight.w800)),
+              ),
+            ]),
+          ),
+          GoldCard(
+            child: Row(children: [
+              const Expanded(
+                child: Text('دعوة الأصدقاء', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: kInk)),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                decoration: BoxDecoration(color: kSoft, borderRadius: BorderRadius.circular(12)),
+                child: const Text('قريباً', style: TextStyle(color: kGoldDark, fontWeight: FontWeight.w800)),
+              ),
+            ]),
+          ),
           GoldCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('كل ٣٠ دقيقة أثناء استخدام التطبيق', style: TextStyle(fontWeight: FontWeight.w800, color: kInk)),

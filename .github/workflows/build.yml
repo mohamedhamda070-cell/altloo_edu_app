@@ -19,7 +19,7 @@ jobs:
           flutter-version: '3.27.4'
           channel: stable
       - run: flutter pub get
-      - run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define=GEMINI_KEY=${{ secrets.GEMINI_KEY }} --dart-define=AI_KEYS=${{ secrets.AI_KEYS }} --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} --dart-define=SUPABASE_ANON=${{ secrets.SUPABASE_ANON }}
+      - run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define=BUILD_NUM=${{ github.run_number }} --dart-define=GEMINI_KEY=${{ secrets.GEMINI_KEY }} --dart-define=AI_KEYS=${{ secrets.AI_KEYS }} --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} --dart-define=SUPABASE_ANON=${{ secrets.SUPABASE_ANON }}
       - uses: actions/upload-artifact@v4
         with:
           name: altloo-edu-apk
@@ -31,3 +31,12 @@ jobs:
           cp build/app/outputs/flutter-apk/app-release.apk tloo1.apk
           gh release delete latest -y --cleanup-tag || true
           gh release create latest tloo1.apk --title "tloo 1 latest" --notes "Build #${{ github.run_number }} (${{ github.sha }})"
+      - name: Publish version file
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git pull --rebase origin main || true
+          echo '{"build":${{ github.run_number }}}' > version.json
+          git add version.json
+          git commit -m "version ${{ github.run_number }} [skip ci]" || exit 0
+          git push origin HEAD:main

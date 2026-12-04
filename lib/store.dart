@@ -37,6 +37,9 @@ class Store {
   static String get adminKey => p.getString('admin_key') ?? '';
   static set adminKey(String v) => p.setString('admin_key', v);
 
+  static int get latestKnownBuild => p.getInt('latest_build') ?? 0;
+  static set latestKnownBuild(int v) => p.setInt('latest_build', v);
+
   static bool get unlocked => p.getBool('unlocked') ?? false;
   static set unlocked(bool v) => p.setBool('unlocked', v);
 

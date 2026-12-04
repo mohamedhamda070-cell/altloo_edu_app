@@ -13,6 +13,9 @@ const String kSupabaseAnon = String.fromEnvironment('SUPABASE_ANON', defaultValu
 /// عدد الدعوات المطلوبة لفتح المنصة — غيّر الرقم من هنا وبس.
 const int kInvitesRequired = 1;
 
+/// مفتاح واحد: بوابة الدعوات مقفولة دلوقتي (قريباً). غيّره لـtrue لتشغيلها.
+const bool kInviteGate = false;
+
 bool get invitesEnabled => kSupabaseUrl.isNotEmpty && kSupabaseAnon.isNotEmpty;
 
 Map<String, String> get _headers => {
