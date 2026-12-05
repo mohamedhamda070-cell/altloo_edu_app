@@ -286,8 +286,19 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  bool _admin = false; // لوحة المطوّر: ضغطة مطوّلة على عنوان الإعدادات
+  bool _admin = false; // لوحة مفاتيح المزوّدين (احتياطي): ضغطة مطوّلة على عنوان الإعدادات
+  bool _owner = false; // المالك بالإيميل (جوجل)
   final _ctrls = {for (final p in kProviders) p.id: TextEditingController(text: Store.keyOf(p.id))};
+  @override
+  void initState() {
+    super.initState();
+    if (Store.gEmail.isNotEmpty) {
+      isOwnerNow().then((v) {
+        if (mounted && v) setState(() => _owner = true);
+      });
+    }
+  }
+
   Future<void> _ownerEntry() async {
     if (Store.adminKey.isNotEmpty) {
       setState(() => _admin = !_admin);
@@ -355,7 +366,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ]),
           ),
-          if (_admin && Store.adminKey.isNotEmpty)
+          if (_owner || (_admin && Store.adminKey.isNotEmpty))
             GoldCard(
               child: GoldButton(
                 label: 'لوحة المالك',

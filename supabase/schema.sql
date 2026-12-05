@@ -104,3 +104,31 @@ grant execute on function tloo_register(text,text,text,text), tloo_redeem, tloo_
 
 -- مفتاح المالك: غيّره قبل التشغيل (أو بعده بـ update tloo_admin set secret = '...').
 -- insert into tloo_admin(secret) values ('ضع-مفتاح-المالك-هنا');
+
+-- ===== المالك عن طريق جوجل (التحقق من الـidToken على السيرفر) =====
+create extension if not exists http with schema extensions;
+create table if not exists tloo_owners (email text primary key);
+alter table tloo_owners enable row level security;
+insert into tloo_owners(email) values ('mohamedhamda070@gmail.com') on conflict do nothing;
+
+create or replace function tloo_is_admin(p_secret text) returns boolean
+language plpgsql security definer set search_path = public, extensions as $$
+declare r extensions.http_response; j json; em text;
+begin
+  if p_secret is null or p_secret = '' then return false; end if;
+  if exists (select 1 from tloo_admin where secret = p_secret) then return true; end if;
+  if left(p_secret, 3) <> 'eyJ' then return false; end if;
+  begin
+    select * into r from extensions.http_get('https://oauth2.googleapis.com/tokeninfo?id_token=' || p_secret);
+    if r.status <> 200 then return false; end if;
+    j := r.content::json;
+    if (j->>'aud') <> '408378950421-8kp9n0q9u13k48djcr55oohgadkt6o4e.apps.googleusercontent.com' then return false; end if;
+    if (j->>'email_verified') <> 'true' then return false; end if;
+    if (j->>'exp')::bigint < extract(epoch from now())::bigint then return false; end if;
+    em := lower(j->>'email');
+  exception when others then return false;
+  end;
+  return exists (select 1 from tloo_owners where lower(email) = em);
+end $$;
+revoke all on function tloo_is_admin(text) from public;
+grant execute on function tloo_is_admin(text) to anon;

@@ -8,6 +8,42 @@ import 'theme.dart';
 /// مفتاح واحد لتشغيل شاشة الدخول بجوجل.
 const bool kGoogleLogin = true;
 
+/// Web client ID (بيتحط كـserverClientId عشان جوجل يديني idToken يتحقق منه السيرفر).
+const String kWebClientId = '408378950421-8kp9n0q9u13k48djcr55oohgadkt6o4e.apps.googleusercontent.com';
+
+GoogleSignIn _gsi() => GoogleSignIn(scopes: const ['email', 'profile'], serverClientId: kWebClientId);
+
+/// idToken جديد من حساب جوجل المسجّل (بيتجدد تلقائي).
+Future<String?> googleIdToken() async {
+  try {
+    final g = _gsi();
+    final acc = g.currentUser ?? await g.signInSilently();
+    final auth = await acc?.authentication;
+    return auth?.idToken;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// بيانات دخول المالك: الـidToken أولاً (السيرفر بيتحقق إن الإيميل في قائمة المالكين)، ومفتاح المالك احتياطي.
+Future<String> adminCred() async {
+  final t = await googleIdToken();
+  if (t != null && t.isNotEmpty) return t;
+  return Store.adminKey;
+}
+
+/// هل الحساب الحالي مالك؟ التحقق على السيرفر.
+Future<bool> isOwnerNow() async {
+  if (!invitesEnabled) return false;
+  try {
+    final t = await googleIdToken();
+    if (t == null) return false;
+    return await rpc('tloo_is_admin', {'p_secret': t}) == true;
+  } catch (_) {
+    return false;
+  }
+}
+
 class LoginScreen extends StatefulWidget {
   final VoidCallback onDone;
   const LoginScreen({super.key, required this.onDone});
@@ -25,7 +61,7 @@ class _LoginScreenState extends State<LoginScreen> {
       _failed = false;
     });
     try {
-      final g = GoogleSignIn(scopes: const ['email', 'profile']);
+      final g = _gsi();
       final acc = await g.signIn();
       if (acc == null) {
         setState(() {

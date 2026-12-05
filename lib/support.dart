@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'invite.dart';
+import 'login.dart';
 import 'store.dart';
 import 'theme.dart';
 
@@ -192,7 +193,7 @@ class _AdminPageState extends State<AdminPage> {
 
   Future<void> _load() async {
     try {
-      final r = widget.demo ?? await rpc('tloo_admin_stats', {'p_secret': Store.adminKey}) as Map;
+      final r = widget.demo ?? await rpc('tloo_admin_stats', {'p_secret': await adminCred()}) as Map;
       if (!mounted) return;
       setState(() {
         _total = (r['total'] as num).toInt();
@@ -275,10 +276,10 @@ class _AdminChat extends StatelessWidget {
         body: _Thread(
           hint: 'اكتب ردك...',
           load: () async {
-            final r = await rpc('tloo_admin_thread', {'p_secret': Store.adminKey, 'p_user': id}) as List;
+            final r = await rpc('tloo_admin_thread', {'p_secret': await adminCred(), 'p_user': id}) as List;
             return [for (final e in r) _Msg(e['from_admin'] == true, '${e['body']}')];
           },
-          send: (t) async => rpc('tloo_admin_reply', {'p_secret': Store.adminKey, 'p_user': id, 'p_body': t}),
+          send: (t) async => rpc('tloo_admin_reply', {'p_secret': await adminCred(), 'p_user': id, 'p_body': t}),
         ),
       ),
     );
