@@ -14,26 +14,35 @@ const String kWebClientId = '408378950421-8kp9n0q9u13k48djcr55oohgadkt6o4e.apps.
 GoogleSignIn _gsi() => GoogleSignIn(scopes: const ['email', 'profile'], serverClientId: kWebClientId);
 
 /// idToken جديد من حساب جوجل المسجّل (بيتجدد تلقائي).
-Future<String?> googleIdToken() async {
-  try {
-    final g = _gsi();
-    final acc = g.currentUser ?? await g.signInSilently();
-    final auth = await acc?.authentication;
-    return auth?.idToken;
-  } catch (_) {
-    return null;
+/// [interactive] = لو مفيش حساب مسجّل أو الدخول الصامت فشل، افتح شاشة اختيار الحساب.
+Future<String?> googleIdToken({bool interactive = false}) async {
+  Future<String?> tryOnce(bool ask) async {
+    try {
+      final g = _gsi();
+      var acc = g.currentUser ?? await g.signInSilently();
+      if (acc == null && ask) acc = await g.signIn();
+      final auth = await acc?.authentication;
+      return auth?.idToken;
+    } catch (_) {
+      return null;
+    }
   }
+
+  final t = await tryOnce(false);
+  if (t != null && t.isNotEmpty) return t;
+  if (!interactive) return null;
+  return tryOnce(true);
 }
 
 /// بيانات دخول المالك: الـidToken بس (السيرفر بيتحقق إن الإيميل في قائمة المالكين).
-Future<String> adminCred() async => (await googleIdToken()) ?? '';
+Future<String> adminCred({bool interactive = false}) async => (await googleIdToken(interactive: interactive)) ?? '';
 
 /// هل الحساب الحالي مالك؟ التحقق على السيرفر.
-Future<bool> isOwnerNow() async {
+Future<bool> isOwnerNow({bool interactive = false}) async {
   if (!invitesEnabled) return false;
   try {
-    final t = await googleIdToken();
-    if (t == null) return false;
+    final t = await googleIdToken(interactive: interactive);
+    if (t == null || t.isEmpty) return false;
     return await rpc('tloo_is_admin', {'p_secret': t}) == true;
   } catch (_) {
     return false;

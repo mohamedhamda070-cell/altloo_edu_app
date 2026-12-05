@@ -195,13 +195,13 @@ class _SupportPageState extends State<SupportPage> {
                     demo: demo == null ? null : [for (final d in demo) _Msg(d[0] as bool, d[1] as String)],
                     hint: 'اكتب رسالتك...',
                     load: () async {
-                      final tok = await adminCred();
+                      final tok = await adminCred(interactive: true);
                       if (tok.isEmpty) return <_Msg>[];
                       final r = await rpc('tloo_inbox_t', {'p_token': tok}) as List;
                       return [for (final e in r) _Msg(e['from_admin'] != true, '${e['body']}')];
                     },
                     send: (t) async {
-                      final tok = await adminCred();
+                      final tok = await adminCred(interactive: true);
                       if (tok.isEmpty) return;
                       await rpc('tloo_send_t', {'p_token': tok, 'p_body': t});
                     },
@@ -234,7 +234,21 @@ class _AdminPageState extends State<AdminPage> {
 
   Future<void> _load() async {
     try {
-      final r = widget.demo ?? await rpc('tloo_admin_stats', {'p_secret': await adminCred()}) as Map;
+      final Map r;
+      if (widget.demo != null) {
+        r = widget.demo!;
+      } else {
+        // توكن المالك: لو مفيش توكن بنطلب تسجيل دخول بدل ما الصفحة تفضل فاضية.
+        final tok = await adminCred(interactive: true);
+        if (tok.isEmpty) {
+          if (mounted) setState(() {
+                _loading = false;
+                _err = 'محتاج تسجيل دخول بحساب جوجل.';
+              });
+          return;
+        }
+        r = await rpc('tloo_admin_stats', {'p_secret': tok}) as Map;
+      }
       if (!mounted) return;
       setState(() {
         _total = (r['total'] as num).toInt();
@@ -245,7 +259,7 @@ class _AdminPageState extends State<AdminPage> {
     } catch (_) {
       if (mounted) setState(() {
             _loading = false;
-            _err = 'مش قادر أحمّل البيانات.';
+            _err = 'مش قادر أحمّل البيانات. جرّب تاني.';
           });
     }
   }
@@ -267,7 +281,19 @@ class _AdminPageState extends State<AdminPage> {
         body: _loading
             ? const Center(child: CircularProgressIndicator(color: kGold))
             : _err != null
-                ? Center(child: Text(_err!))
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text(_err!, textAlign: TextAlign.center, style: const TextStyle(color: kInk, fontSize: 16, height: 1.5)),
+                        const SizedBox(height: 14),
+                        GoldButton(label: 'تسجيل الدخول بجوجل', onTap: () {
+                          setState(() => _loading = true);
+                          _load();
+                        }),
+                      ]),
+                    ),
+                  )
                 : ListView(padding: const EdgeInsets.all(14), children: [
                     GoldCard(
                       child: Row(children: [
@@ -317,10 +343,10 @@ class _AdminChat extends StatelessWidget {
         body: _Thread(
           hint: 'اكتب ردك...',
           load: () async {
-            final r = await rpc('tloo_admin_thread', {'p_secret': await adminCred(), 'p_user': id}) as List;
+            final r = await rpc('tloo_admin_thread', {'p_secret': await adminCred(interactive: true), 'p_user': id}) as List;
             return [for (final e in r) _Msg(e['from_admin'] == true, '${e['body']}')];
           },
-          send: (t) async => rpc('tloo_admin_reply', {'p_secret': await adminCred(), 'p_user': id, 'p_body': t}),
+          send: (t) async => rpc('tloo_admin_reply', {'p_secret': await adminCred(interactive: true), 'p_user': id, 'p_body': t}),
         ),
       ),
     );

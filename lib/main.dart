@@ -289,13 +289,40 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   late bool _owner = widget.debugOwner; // المالك بالإيميل (جوجل)
+  bool _checking = false;
   @override
   void initState() {
     super.initState();
-    if (Store.gEmail.isNotEmpty) {
-      isOwnerNow().then((v) {
-        if (mounted && v) setState(() => _owner = true);
-      });
+    _checkOwner(false);
+  }
+
+  /// بنسأل السيرفر دايمًا، مش بنعتمد على إن الإيميل متسجل في الجهاز.
+  Future<void> _checkOwner(bool interactive) async {
+    if (mounted) setState(() => _checking = true);
+    final v = await isOwnerNow(interactive: interactive);
+    if (!mounted) return;
+    setState(() {
+      if (v) _owner = true;
+      _checking = false;
+    });
+  }
+
+  Future<void> _openAdmin() async {
+    if (_owner) {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminPage()));
+      return;
+    }
+    setState(() => _checking = true);
+    final v = await isOwnerNow(interactive: true);
+    if (!mounted) return;
+    setState(() {
+      _owner = v;
+      _checking = false;
+    });
+    if (v) {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminPage()));
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الحساب ده مش حساب المالك')));
     }
   }
 
@@ -336,10 +363,25 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           if (_owner)
             GoldCard(
-              child: GoldButton(
-                label: 'لوحة المالك',
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminPage())),
-              ),
+              child: GoldButton(label: 'لوحة المالك', onTap: _openAdmin),
+            )
+          else
+            GoldCard(
+              onTap: _checking ? null : _openAdmin,
+              child: Row(children: [
+                const Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('لوحة المالك', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: kInk)),
+                    Padding(
+                      padding: EdgeInsets.only(top: 3),
+                      child: Text('اضغط للدخول بحساب المالك', style: TextStyle(fontSize: 13, color: Colors.black54)),
+                    ),
+                  ]),
+                ),
+                _checking
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: kGold))
+                    : const Icon(Icons.chevron_left, color: kGoldDark),
+              ]),
             ),
           GoldCard(
             child: Row(children: [
