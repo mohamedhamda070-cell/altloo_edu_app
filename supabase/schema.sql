@@ -221,4 +221,4 @@ grant execute on function tloo_send_t(text, text) to anon;
 
 -- قفل النسخة القديمة اللي كانت بتاخد id من غير تحقق
 drop function if exists tloo_inbox(text);
-drop function if exists tloo_send(text);
+drop function if exists tloo_send(text, text);
