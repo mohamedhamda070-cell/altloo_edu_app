@@ -132,5 +132,7 @@ void main() {
       ]),
       '07b_admin_chat'));
 
+  testWidgets('owner settings', (t) async => shot(t, const Scaffold(body: SettingsPage(debugOwner: true)), '08b_settings_owner'));
+
   testWidgets('update', (t) async => shot(t, const UpdateScreen(), '09_update'));
 }

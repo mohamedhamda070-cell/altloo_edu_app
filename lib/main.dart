@@ -280,14 +280,16 @@ class _ProgressPageState extends State<ProgressPage> {
 }
 
 class SettingsPage extends StatefulWidget {
-  const SettingsPage({super.key});
+  @visibleForTesting
+  final bool debugOwner;
+  const SettingsPage({super.key, this.debugOwner = false});
   @override
   State<SettingsPage> createState() => _SettingsPageState();
 }
 
 class _SettingsPageState extends State<SettingsPage> {
   bool _admin = false; // لوحة مفاتيح المزوّدين (احتياطي): ضغطة مطوّلة على عنوان الإعدادات
-  bool _owner = false; // المالك بالإيميل (جوجل)
+  late bool _owner = widget.debugOwner; // المالك بالإيميل (جوجل)
   final _ctrls = {for (final p in kProviders) p.id: TextEditingController(text: Store.keyOf(p.id))};
   @override
   void initState() {
