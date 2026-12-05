@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import 'invite.dart';
 import 'login.dart';
@@ -141,30 +142,70 @@ class _ThreadState extends State<_Thread> {
 }
 
 /// خدمة الطلاب: الطالب بيكلّم صاحب المنصة والرد بيوصله هنا.
-class SupportPage extends StatelessWidget {
+/// الهوية بتيجي من توكن جوجل والسيرفر بيطلع منها صاحب الرسالة، مفيش أي id في الطلب.
+class SupportPage extends StatefulWidget {
   @visibleForTesting
   final List<List<dynamic>>? demo;
   const SupportPage({super.key, this.demo});
   @override
+  State<SupportPage> createState() => _SupportPageState();
+}
+
+class _SupportPageState extends State<SupportPage> {
+  bool _busy = false;
+
+  Future<void> _signIn() async {
+    setState(() => _busy = true);
+    try {
+      final g = GoogleSignIn(scopes: const ['email', 'profile'], serverClientId: kWebClientId);
+      final acc = await g.signIn();
+      if (acc != null) {
+        Store.gEmail = acc.email;
+        Store.gName = acc.displayName ?? '';
+        await myCode();
+        await registerSelf();
+      }
+    } catch (_) {}
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final demo = widget.demo;
+    final needLogin = demo == null && Store.gEmail.isEmpty;
     return Column(children: [
       const GoldHeader(title: 'خدمة الطلاب', subtitle: 'اكتب رسالتك وهييجيلك رد هنا'),
       Expanded(
         child: (!invitesEnabled && demo == null)
             ? const Center(child: Text('الخدمة هتشتغل قريب.', style: TextStyle(color: Colors.black54)))
-            : _Thread(
-                demo: demo == null ? null : [for (final d in demo!) _Msg(d[0] as bool, d[1] as String)],
-                hint: 'اكتب رسالتك...',
-                load: () async {
-                  await registerSelf();
-                  final r = await rpc('tloo_inbox', {'p_id': Store.deviceId}) as List;
-                  return [for (final e in r) _Msg(e['from_admin'] != true, '${e['body']}')];
-                },
-                send: (t) async {
-                  await registerSelf();
-                  await rpc('tloo_send', {'p_id': Store.deviceId, 'p_body': t});
-                },
-              ),
+            : needLogin
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        const Text('سجّل دخولك بحساب جوجل علشان تراسل خدمة الطلاب',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: kInk, fontSize: 16, height: 1.5)),
+                        const SizedBox(height: 14),
+                        GoldButton(label: _busy ? 'بنسجّل...' : 'تسجيل الدخول بجوجل', onTap: _busy ? () {} : _signIn),
+                      ]),
+                    ),
+                  )
+                : _Thread(
+                    demo: demo == null ? null : [for (final d in demo) _Msg(d[0] as bool, d[1] as String)],
+                    hint: 'اكتب رسالتك...',
+                    load: () async {
+                      final tok = await adminCred();
+                      if (tok.isEmpty) return <_Msg>[];
+                      final r = await rpc('tloo_inbox_t', {'p_token': tok}) as List;
+                      return [for (final e in r) _Msg(e['from_admin'] != true, '${e['body']}')];
+                    },
+                    send: (t) async {
+                      final tok = await adminCred();
+                      if (tok.isEmpty) return;
+                      await rpc('tloo_send_t', {'p_token': tok, 'p_body': t});
+                    },
+                  ),
       ),
     ]);
   }

@@ -172,3 +172,53 @@ begin
   return exists (select 1 from tloo_owners where lower(email) = em);
 end $$;
 drop table if exists tloo_admin;
+
+-- ===== شات الدعم بهوية جوجل: مفيش أي user id في الباراميتر =====
+create or replace function tloo_me(p_token text) returns text
+language plpgsql security definer set search_path = public, extensions as $$
+declare r extensions.http_response; j json; em text; uid text;
+begin
+  if p_token is null or left(p_token, 3) <> 'eyJ' then return null; end if;
+  begin
+    select * into r from extensions.http_get('https://oauth2.googleapis.com/tokeninfo?id_token=' || p_token);
+    if r.status <> 200 then return null; end if;
+    j := r.content::json;
+    if (j->>'aud') <> '408378950421-8kp9n0q9u13k48djcr55oohgadkt6o4e.apps.googleusercontent.com' then return null; end if;
+    if (j->>'email_verified') <> 'true' then return null; end if;
+    if (j->>'exp')::bigint < extract(epoch from now())::bigint then return null; end if;
+    em := lower(j->>'email');
+  exception when others then return null;
+  end;
+  select u.id into uid from tloo_users u where lower(u.email) = em order by u.created_at limit 1;
+  return uid;
+end $$;
+
+create or replace function tloo_inbox_t(p_token text) returns table(id bigint, from_admin boolean, body text, created_at timestamptz)
+language plpgsql security definer set search_path = public as $$
+declare uid text;
+begin
+  uid := tloo_me(p_token);
+  if uid is null then return; end if;
+  return query select m.id, m.from_admin, m.body, m.created_at from tloo_messages m where m.user_id = uid order by m.id;
+end $$;
+
+create or replace function tloo_send_t(p_token text, p_body text) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare uid text;
+begin
+  uid := tloo_me(p_token);
+  if uid is null then return false; end if;
+  if length(btrim(coalesce(p_body, ''))) = 0 then return false; end if;
+  insert into tloo_messages(user_id, from_admin, body) values (uid, false, left(p_body, 2000));
+  return true;
+end $$;
+
+revoke all on function tloo_me(text) from public, anon, authenticated;
+revoke all on function tloo_inbox_t(text) from public, anon, authenticated;
+revoke all on function tloo_send_t(text, text) from public, anon, authenticated;
+grant execute on function tloo_inbox_t(text) to anon;
+grant execute on function tloo_send_t(text, text) to anon;
+
+-- قفل النسخة القديمة اللي كانت بتاخد id من غير تحقق
+drop function if exists tloo_inbox(text);
+drop function if exists tloo_send(text);
