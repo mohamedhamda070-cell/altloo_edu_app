@@ -6,6 +6,7 @@ create table if not exists tloo_users (
   id text primary key,
   code text unique not null,
   name text,
+  email text,
   invited_by text,
   created_at timestamptz default now()
 );
@@ -31,10 +32,12 @@ alter table tloo_messages enable row level security;
 alter table tloo_admin enable row level security;
 -- مفيش policies للـanon = مفيش وصول مباشر للجداول.
 
-create or replace function tloo_register(p_id text, p_code text, p_name text default null) returns void
+alter table tloo_users add column if not exists email text;
+drop function if exists tloo_register(text, text, text);
+create or replace function tloo_register(p_id text, p_code text, p_name text default null, p_email text default null) returns void
 language sql security definer set search_path = public as $$
-  insert into tloo_users(id, code, name) values (p_id, p_code, p_name)
-  on conflict (id) do update set name = coalesce(excluded.name, tloo_users.name);
+  insert into tloo_users(id, code, name, email) values (p_id, p_code, p_name, p_email)
+  on conflict (id) do update set name = coalesce(excluded.name, tloo_users.name), email = coalesce(excluded.email, tloo_users.email);
 $$;
 
 create or replace function tloo_redeem(p_id text, p_code text) returns boolean
@@ -75,7 +78,7 @@ begin
   return json_build_object(
     'total', (select count(*) from tloo_users),
     'users', coalesce((select json_agg(row_to_json(t)) from (
-      select u.id, u.code, u.name, u.created_at, u.invited_by,
+      select u.id, u.code, u.name, u.email, u.created_at, u.invited_by,
              (select count(*) from tloo_invites i where i.inviter_code = u.code) as invited_count,
              (select count(*) from tloo_messages m where m.user_id = u.id and not m.from_admin) as msgs,
              (select max(m.created_at) from tloo_messages m where m.user_id = u.id) as last_msg
@@ -96,8 +99,8 @@ begin
   insert into tloo_messages(user_id, from_admin, body) values (p_user, true, left(p_body, 2000));
 end $$;
 
-revoke all on function tloo_register, tloo_redeem, tloo_count, tloo_send, tloo_inbox, tloo_is_admin, tloo_admin_stats, tloo_admin_thread, tloo_admin_reply from public;
-grant execute on function tloo_register, tloo_redeem, tloo_count, tloo_send, tloo_inbox, tloo_is_admin, tloo_admin_stats, tloo_admin_thread, tloo_admin_reply to anon;
+revoke all on function tloo_register(text,text,text,text), tloo_redeem, tloo_count, tloo_send, tloo_inbox, tloo_is_admin, tloo_admin_stats, tloo_admin_thread, tloo_admin_reply from public;
+grant execute on function tloo_register(text,text,text,text), tloo_redeem, tloo_count, tloo_send, tloo_inbox, tloo_is_admin, tloo_admin_stats, tloo_admin_thread, tloo_admin_reply to anon;
 
 -- مفتاح المالك: غيّره قبل التشغيل (أو بعده بـ update tloo_admin set secret = '...').
 -- insert into tloo_admin(secret) values ('ضع-مفتاح-المالك-هنا');

@@ -40,6 +40,14 @@ class Store {
   static int get latestKnownBuild => p.getInt('latest_build') ?? 0;
   static set latestKnownBuild(int v) => p.setInt('latest_build', v);
 
+  static String get gEmail => p.getString('g_email') ?? '';
+  static set gEmail(String v) => p.setString('g_email', v);
+  static String get gName => p.getString('g_name') ?? '';
+  static set gName(String v) => p.setString('g_name', v);
+
+  static bool get loginSkipped => p.getBool('login_skipped') ?? false;
+  static set loginSkipped(bool v) => p.setBool('login_skipped', v);
+
   static bool get unlocked => p.getBool('unlocked') ?? false;
   static set unlocked(bool v) => p.setBool('unlocked', v);
 

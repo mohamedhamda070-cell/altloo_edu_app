@@ -10,6 +10,7 @@ import 'invite.dart';
 import 'invite_gate.dart';
 import 'support.dart';
 import 'update.dart';
+import 'login.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -65,6 +66,9 @@ class _ShellState extends State<Shell> {
     // نظام الدعوات: شاشة واحدة هادية لحد ما العدد المطلوب يوصل.
     if (kInviteGate && invitesEnabled && !isUnlocked) {
       return InviteGate(onUnlocked: () => setState(() {}));
+    }
+    if (kGoogleLogin && Store.gEmail.isEmpty && !Store.loginSkipped) {
+      return LoginScreen(onDone: () => setState(() {}));
     }
     final pages = <Widget>[
       HomePage(onSubject: (s) => _openTutor(s, 'عايز أذاكر $s'), onTutor: () => setState(() => _tab = 1), onDhikr: () => setState(() => _tab = 5)),

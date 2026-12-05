@@ -52,7 +52,7 @@ Future<String> myCode() async {
 Future<void> registerSelf() async {
   if (!invitesEnabled || Store.myInviteCode.isEmpty) return;
   try {
-    await rpc('tloo_register', {'p_id': Store.deviceId, 'p_code': Store.myInviteCode, 'p_name': null});
+    await rpc('tloo_register', {'p_id': Store.deviceId, 'p_code': Store.myInviteCode, 'p_name': Store.gName.isEmpty ? null : Store.gName, 'p_email': Store.gEmail.isEmpty ? null : Store.gEmail});
     if (Store.myInviter.isNotEmpty && !Store.inviterSynced) {
       final ok = await rpc('tloo_redeem', {'p_id': Store.deviceId, 'p_code': Store.myInviter});
       if (ok == true) Store.inviterSynced = true;

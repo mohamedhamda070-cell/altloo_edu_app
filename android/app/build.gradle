@@ -32,11 +32,23 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        tloo {
+            def ks = System.getenv("TLOO_KEYSTORE")
+            if (ks != null && new File(ks).exists()) {
+                storeFile file(ks)
+                storePassword System.getenv("TLOO_KS_PASS")
+                keyAlias "tloo"
+                keyPassword System.getenv("TLOO_KS_PASS")
+            }
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.debug
+            signingConfig = (System.getenv("TLOO_KEYSTORE") != null) ? signingConfigs.tloo : signingConfigs.debug
         }
     }
 }

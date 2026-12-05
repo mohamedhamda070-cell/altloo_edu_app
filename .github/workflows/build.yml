@@ -18,6 +18,11 @@ jobs:
         with:
           flutter-version: '3.27.4'
           channel: stable
+      - name: Restore signing key
+        run: |
+          echo '${{ secrets.KEYSTORE_B64 }}' | base64 -d > $RUNNER_TEMP/tloo.jks
+          echo "TLOO_KEYSTORE=$RUNNER_TEMP/tloo.jks" >> $GITHUB_ENV
+          echo "TLOO_KS_PASS=${{ secrets.KEYSTORE_PASS }}" >> $GITHUB_ENV
       - run: flutter pub get
       - run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define=BUILD_NUM=${{ github.run_number }} --dart-define=GEMINI_KEY=${{ secrets.GEMINI_KEY }} --dart-define=AI_KEYS=${{ secrets.AI_KEYS }} --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} --dart-define=SUPABASE_ANON=${{ secrets.SUPABASE_ANON }}
       - uses: actions/upload-artifact@v4

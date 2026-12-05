@@ -229,7 +229,7 @@ class _AdminPageState extends State<AdminPage> {
                         child: Row(children: [
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text((u['name'] ?? '').toString().isEmpty ? 'كود ${u['code']}' : '${u['name']} (${u['code']})',
+                              Text((u['name'] ?? '').toString().isEmpty ? 'كود ${u['code']}' : '${u['name']} (${u['code']})${(u['email'] ?? '').toString().isEmpty ? '' : '\n${u['email']}'}',
                                   style: const TextStyle(fontWeight: FontWeight.w800, color: kInk)),
                               const SizedBox(height: 4),
                               Text('سجّل: ${_d(u['created_at'])}   |   دعاه: ${u['invited_by'] ?? 'لا أحد'}   |   دعا: ${u['invited_count']}',
