@@ -69,9 +69,15 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     if (!_old) return widget.child;
-    return PopScope(
-      canPop: false,
-      child: Scaffold(
+    return PopScope(canPop: false, child: const UpdateScreen());
+  }
+}
+
+class UpdateScreen extends StatelessWidget {
+  const UpdateScreen({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
         backgroundColor: kBg,
         body: SafeArea(
           child: Padding(
@@ -93,7 +99,6 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
             ]),
           ),
         ),
-      ),
     );
   }
 }

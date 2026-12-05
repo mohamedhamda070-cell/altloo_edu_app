@@ -14,10 +14,11 @@ class _Msg {
 
 /// واجهة محادثة بسيطة بتتحدث كل كام ثانية. بتستخدمها خدمة الطلاب ولوحة المالك.
 class _Thread extends StatefulWidget {
+  final List<_Msg>? demo;
   final Future<List<_Msg>> Function() load;
   final Future<void> Function(String) send;
   final String hint;
-  const _Thread({required this.load, required this.send, required this.hint});
+  const _Thread({this.demo, required this.load, required this.send, required this.hint});
   @override
   State<_Thread> createState() => _ThreadState();
 }
@@ -32,6 +33,10 @@ class _ThreadState extends State<_Thread> {
   @override
   void initState() {
     super.initState();
+    if (widget.demo != null) {
+      _msgs = widget.demo!;
+      return;
+    }
     _refresh();
     _t = Timer.periodic(const Duration(seconds: 6), (_) => _refresh());
   }
@@ -136,15 +141,18 @@ class _ThreadState extends State<_Thread> {
 
 /// خدمة الطلاب: الطالب بيكلّم صاحب المنصة والرد بيوصله هنا.
 class SupportPage extends StatelessWidget {
-  const SupportPage({super.key});
+  @visibleForTesting
+  final List<List<dynamic>>? demo;
+  const SupportPage({super.key, this.demo});
   @override
   Widget build(BuildContext context) {
     return Column(children: [
       const GoldHeader(title: 'خدمة الطلاب', subtitle: 'اكتب رسالتك وهييجيلك رد هنا'),
       Expanded(
-        child: !invitesEnabled
+        child: (!invitesEnabled && demo == null)
             ? const Center(child: Text('الخدمة هتشتغل قريب.', style: TextStyle(color: Colors.black54)))
             : _Thread(
+                demo: demo == null ? null : [for (final d in demo!) _Msg(d[0] as bool, d[1] as String)],
                 hint: 'اكتب رسالتك...',
                 load: () async {
                   await registerSelf();
@@ -163,7 +171,9 @@ class SupportPage extends StatelessWidget {
 
 /// لوحة المالك: عدد المستخدمين، قائمة المسجلين، ومحادثة مع أي مستخدم.
 class AdminPage extends StatefulWidget {
-  const AdminPage({super.key});
+  @visibleForTesting
+  final Map? demo;
+  const AdminPage({super.key, this.demo});
   @override
   State<AdminPage> createState() => _AdminPageState();
 }
@@ -182,7 +192,7 @@ class _AdminPageState extends State<AdminPage> {
 
   Future<void> _load() async {
     try {
-      final r = await rpc('tloo_admin_stats', {'p_secret': Store.adminKey}) as Map;
+      final r = widget.demo ?? await rpc('tloo_admin_stats', {'p_secret': Store.adminKey}) as Map;
       if (!mounted) return;
       setState(() {
         _total = (r['total'] as num).toInt();
@@ -284,3 +294,18 @@ Future<bool> verifyAdminKey(String key) async {
     return false;
   }
 }
+
+@visibleForTesting
+Widget adminChatPreview(Map user, List<List<dynamic>> msgs) => Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: kBg,
+        appBar: AppBar(title: Text('محادثة ${user['code']}'), backgroundColor: kGoldDark, foregroundColor: Colors.white),
+        body: _Thread(
+          demo: [for (final d in msgs) _Msg(d[0] as bool, d[1] as String)],
+          hint: 'اكتب ردك...',
+          load: () async => [],
+          send: (t) async {},
+        ),
+      ),
+    );

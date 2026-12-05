@@ -22,6 +22,10 @@ class ChatView extends StatefulWidget {
   final int pendingNonce;
   final bool allowImages;
   final bool onceWelcome;
+  @visibleForTesting
+  final List<ChatMsg>? debugMsgs;
+  @visibleForTesting
+  final bool debugListening;
   const ChatView({
     super.key,
     required this.title,
@@ -35,6 +39,8 @@ class ChatView extends StatefulWidget {
     this.pendingNonce = 0,
     this.allowImages = false,
     this.onceWelcome = false,
+    this.debugMsgs,
+    this.debugListening = false,
   });
   @override
   State<ChatView> createState() => _ChatViewState();
@@ -55,6 +61,11 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
   @override
   void initState() {
     super.initState();
+    if (widget.debugMsgs != null) {
+      _msgs.addAll(widget.debugMsgs!);
+      _listening = widget.debugListening;
+      return;
+    }
     final show = widget.welcome.isNotEmpty && (!widget.onceWelcome || !Store.welcomeShown);
     if (show) {
       _msgs.add(ChatMsg(false, widget.welcome));
