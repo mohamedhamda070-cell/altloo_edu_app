@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:http/http.dart' as http;
 
+import 'login.dart';
 import 'store.dart';
 
 /// ⬇️⬇️ مكان واحد لإعدادات الدعوات ⬇️⬇️
@@ -51,10 +52,12 @@ Future<String> myCode() async {
 
 Future<void> registerSelf() async {
   if (!invitesEnabled || Store.myInviteCode.isEmpty) return;
+  final tok = await googleIdToken();
+  if (tok == null || tok.isEmpty) return;
   try {
-    await rpc('tloo_register', {'p_id': Store.deviceId, 'p_code': Store.myInviteCode, 'p_name': Store.gName.isEmpty ? null : Store.gName, 'p_email': Store.gEmail.isEmpty ? null : Store.gEmail});
+    await rpc('tloo_register_t', {'p_token': tok, 'p_id': Store.deviceId, 'p_code': Store.myInviteCode, 'p_name': Store.gName.isEmpty ? null : Store.gName});
     if (Store.myInviter.isNotEmpty && !Store.inviterSynced) {
-      final ok = await rpc('tloo_redeem', {'p_id': Store.deviceId, 'p_code': Store.myInviter});
+      final ok = await rpc('tloo_redeem_t', {'p_token': tok, 'p_code': Store.myInviter});
       if (ok == true) Store.inviterSynced = true;
     }
   } catch (_) {}
@@ -71,7 +74,9 @@ Future<bool> redeemCode(String raw) async {
   }
   try {
     await registerSelf();
-    final ok = await rpc('tloo_redeem', {'p_id': Store.deviceId, 'p_code': code});
+    final tok = await googleIdToken();
+    if (tok == null || tok.isEmpty) return false;
+    final ok = await rpc('tloo_redeem_t', {'p_token': tok, 'p_code': code});
     if (ok == true) {
       Store.myInviter = code;
       Store.inviterSynced = true;
@@ -87,7 +92,9 @@ Future<bool> redeemCode(String raw) async {
 Future<int> myInviteCount() async {
   if (!invitesEnabled) return Store.inviteCountLocal;
   try {
-    final n = await rpc('tloo_count', {'p_code': Store.myInviteCode});
+    final tok = await googleIdToken();
+    if (tok == null || tok.isEmpty) return Store.inviteCountLocal;
+    final n = await rpc('tloo_count_t', {'p_token': tok});
     if (n is int) {
       Store.inviteCountLocal = n;
       return n;
