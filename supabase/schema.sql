@@ -132,3 +132,43 @@ begin
 end $$;
 revoke all on function tloo_is_admin(text) from public;
 grant execute on function tloo_is_admin(text) to anon;
+
+-- ===== استهلاك الذكاء الاصطناعي (لدالة ai على السيرفر فقط) =====
+create table if not exists tloo_usage (
+  day date not null default current_date,
+  who text not null,
+  n int not null default 0,
+  primary key (day, who)
+);
+alter table tloo_usage enable row level security;
+create or replace function tloo_usage_hit(p_who text, p_limit int) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare c int;
+begin
+  insert into tloo_usage(day, who, n) values (current_date, p_who, 1)
+  on conflict (day, who) do update set n = tloo_usage.n + 1 where tloo_usage.n < p_limit
+  returning n into c;
+  return c is not null;
+end $$;
+revoke all on function tloo_usage_hit(text, int) from public, anon, authenticated;
+grant execute on function tloo_usage_hit(text, int) to service_role;
+
+-- ===== شيل مفتاح المالك الاحتياطي: المالك بإيميل جوجل بس =====
+create or replace function tloo_is_admin(p_secret text) returns boolean
+language plpgsql security definer set search_path = public, extensions as $$
+declare r extensions.http_response; j json; em text;
+begin
+  if p_secret is null or left(p_secret, 3) <> 'eyJ' then return false; end if;
+  begin
+    select * into r from extensions.http_get('https://oauth2.googleapis.com/tokeninfo?id_token=' || p_secret);
+    if r.status <> 200 then return false; end if;
+    j := r.content::json;
+    if (j->>'aud') <> '408378950421-8kp9n0q9u13k48djcr55oohgadkt6o4e.apps.googleusercontent.com' then return false; end if;
+    if (j->>'email_verified') <> 'true' then return false; end if;
+    if (j->>'exp')::bigint < extract(epoch from now())::bigint then return false; end if;
+    em := lower(j->>'email');
+  exception when others then return false;
+  end;
+  return exists (select 1 from tloo_owners where lower(email) = em);
+end $$;
+drop table if exists tloo_admin;

@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'invite.dart';
-import 'store.dart';
 import 'theme.dart';
 
 /// شاشة واحدة هادية عند أول تشغيل: ادعُ أصحابك بكودك، أو دخّل كود صاحبك.

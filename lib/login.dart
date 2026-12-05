@@ -25,12 +25,8 @@ Future<String?> googleIdToken() async {
   }
 }
 
-/// بيانات دخول المالك: الـidToken أولاً (السيرفر بيتحقق إن الإيميل في قائمة المالكين)، ومفتاح المالك احتياطي.
-Future<String> adminCred() async {
-  final t = await googleIdToken();
-  if (t != null && t.isNotEmpty) return t;
-  return Store.adminKey;
-}
+/// بيانات دخول المالك: الـidToken بس (السيرفر بيتحقق إن الإيميل في قائمة المالكين).
+Future<String> adminCred() async => (await googleIdToken()) ?? '';
 
 /// هل الحساب الحالي مالك؟ التحقق على السيرفر.
 Future<bool> isOwnerNow() async {

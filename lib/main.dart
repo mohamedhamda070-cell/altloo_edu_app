@@ -288,9 +288,7 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  bool _admin = false; // لوحة مفاتيح المزوّدين (احتياطي): ضغطة مطوّلة على عنوان الإعدادات
   late bool _owner = widget.debugOwner; // المالك بالإيميل (جوجل)
-  final _ctrls = {for (final p in kProviders) p.id: TextEditingController(text: Store.keyOf(p.id))};
   @override
   void initState() {
     super.initState();
@@ -301,42 +299,10 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
-  Future<void> _ownerEntry() async {
-    if (Store.adminKey.isNotEmpty) {
-      setState(() => _admin = !_admin);
-      return;
-    }
-    final c = TextEditingController();
-    final key = await showDialog<String>(
-      context: context,
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: const Text('مفتاح المالك'),
-          content: TextField(controller: c, obscureText: true, autofocus: true),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
-            TextButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('دخول')),
-          ],
-        ),
-      ),
-    );
-    if (key == null || key.trim().isEmpty) return;
-    if (await verifyAdminKey(key)) {
-      Store.adminKey = key.trim();
-      if (mounted) setState(() => _admin = true);
-    } else if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('المفتاح مش صح')));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return ListView(padding: EdgeInsets.zero, children: [
-      GestureDetector(
-        onLongPress: _ownerEntry,
-        child: const GoldHeader(title: 'الإعدادات', subtitle: 'تذكير الذكر الصوتي'),
-      ),
+      const GoldHeader(title: 'الإعدادات', subtitle: 'تذكير الذكر الصوتي'),
       Padding(
         padding: const EdgeInsets.all(16),
         child: Column(children: [
@@ -368,7 +334,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ]),
           ),
-          if (_owner || (_admin && Store.adminKey.isNotEmpty))
+          if (_owner)
             GoldCard(
               child: GoldButton(
                 label: 'لوحة المالك',
@@ -410,42 +376,6 @@ class _SettingsPageState extends State<SettingsPage> {
                 const SizedBox(width: 10),
                 Expanded(child: GoldButton(label: 'إيقاف الصوت', onTap: Dhikr.stopSound)),
               ]),
-            ]),
-          ),
-          if (_admin)
-          GoldCard(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('مزوّدين الذكاء الاصطناعي (مجاني)', style: TextStyle(fontWeight: FontWeight.w800, color: kInk)),
-              const SizedBox(height: 4),
-              Text(
-                  hasKey
-                      ? 'لو مزوّد وقف أو خلصت حصته بيتحوّل للتالي تلقائي (الترتيب من فوق لتحت).'
-                      : 'مفيش مفتاح: الشات الذكي مش هيشتغل لحد ما تضيف مفتاح.',
-                  style: const TextStyle(color: Colors.black54)),
-              for (final p in kProviders) ...[
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _ctrls[p.id],
-                  obscureText: true,
-                  decoration: InputDecoration(
-                    labelText: '${p.name}${keyFor(p.id).isNotEmpty ? ' (متوصل)' : ''}',
-                    filled: true,
-                    fillColor: kSoft,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 12),
-              GoldButton(
-                label: 'حفظ المفاتيح',
-                onTap: () {
-                  for (final p in kProviders) {
-                    Store.setKey(p.id, _ctrls[p.id]!.text);
-                  }
-                  setState(() {});
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اتحفظ')));
-                },
-              ),
             ]),
           ),
         ]),

@@ -34,9 +34,6 @@ class Store {
   static bool get inviterSynced => p.getBool('inviter_synced') ?? false;
   static set inviterSynced(bool v) => p.setBool('inviter_synced', v);
 
-  static String get adminKey => p.getString('admin_key') ?? '';
-  static set adminKey(String v) => p.setString('admin_key', v);
-
   static int get latestKnownBuild => p.getInt('latest_build') ?? 0;
   static set latestKnownBuild(int v) => p.setInt('latest_build', v);
 
@@ -59,8 +56,6 @@ class Store {
   static bool get voiceOn => p.getBool('voice_on') ?? true;
   static set voiceOn(bool v) => p.setBool('voice_on', v);
 
-  static String keyOf(String provider) => p.getString('key_$provider') ?? '';
-  static void setKey(String provider, String v) => p.setString('key_$provider', v.trim());
 
   static int points(String subject) => p.getInt('pts_$subject') ?? 0;
   static void addPoint(String subject, [int n = 1]) {

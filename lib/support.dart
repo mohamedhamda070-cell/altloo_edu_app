@@ -286,16 +286,6 @@ class _AdminChat extends StatelessWidget {
   }
 }
 
-/// دخول المالك: ضغطة مطوّلة على عنوان الإعدادات.
-Future<bool> verifyAdminKey(String key) async {
-  if (!invitesEnabled) return false;
-  try {
-    return await rpc('tloo_is_admin', {'p_secret': key.trim()}) == true;
-  } catch (_) {
-    return false;
-  }
-}
-
 @visibleForTesting
 Widget adminChatPreview(Map user, List<List<dynamic>> msgs) => Directionality(
       textDirection: TextDirection.rtl,
