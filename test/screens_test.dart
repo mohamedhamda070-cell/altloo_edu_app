@@ -6,6 +6,7 @@ import 'package:altloo_edu/gemini.dart';
 import 'package:altloo_edu/login.dart';
 import 'package:altloo_edu/main.dart';
 import 'package:altloo_edu/store.dart';
+import 'package:altloo_edu/admin.dart';
 import 'package:altloo_edu/support.dart';
 import 'package:altloo_edu/theme.dart';
 import 'package:altloo_edu/update.dart';
@@ -112,17 +113,29 @@ void main() {
       ),
       '06_support'));
 
-  testWidgets('admin', (t) async => shot(
-      t,
-      AdminPage(demo: {
-        'total': 128,
-        'users': [
-          {'id': 'a', 'code': 'K7M2QX', 'name': 'أحمد علي', 'email': 'ahmed@gmail.com', 'created_at': '2026-12-05T01:10:00', 'invited_by': null, 'invited_count': 3, 'msgs': 2},
-          {'id': 'b', 'code': 'P4T9ZN', 'name': 'سارة محمود', 'email': 'sara@gmail.com', 'created_at': '2026-12-04T19:30:00', 'invited_by': 'K7M2QX', 'invited_count': 0, 'msgs': 0},
-          {'id': 'c', 'code': 'W3H8RB', 'name': 'يوسف حسن', 'email': 'yousef@gmail.com', 'created_at': '2026-12-04T11:05:00', 'invited_by': 'K7M2QX', 'invited_count': 1, 'msgs': 1},
-        ],
-      }),
-      '07_admin'));
+  testWidgets('admin', (t) async {
+    t.view.physicalSize = const Size(1080, 4700);
+    t.view.devicePixelRatio = 2.625;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(_app(AdminPage(demo: {
+      'role': 'owner',
+      'total': 128,
+      'blocked': 2,
+      'coins': 3400,
+      'users': [
+        {'id': 'a', 'code': 'K7M2QX', 'name': 'أحمد علي', 'email': 'ahmed@gmail.com', 'created_at': '2026-12-05T01:10:00', 'invited_by': null, 'invited_count': 3, 'msgs': 2, 'coins': 150, 'blocked': false, 'archived': false, 'role': 'student'},
+        {'id': 'b', 'code': 'P4T9ZN', 'name': 'سارة محمود', 'email': 'sara@gmail.com', 'created_at': '2026-12-04T19:30:00', 'invited_by': 'K7M2QX', 'invited_count': 0, 'msgs': 0, 'coins': 0, 'blocked': false, 'archived': false, 'role': 'student'},
+        {'id': 'c', 'code': 'W3H8RB', 'name': 'يوسف حسن', 'email': 'yousef@gmail.com', 'created_at': '2026-12-04T11:05:00', 'invited_by': 'K7M2QX', 'invited_count': 1, 'msgs': 1, 'coins': 0, 'blocked': false, 'archived': false, 'role': 'mod'},
+      ],
+      'content': [
+        {'id': 1, 'kind': 'subject', 'subject': null, 'title': 'الحاسب الآلي', 'body': ''},
+      ],
+      'flags': {'subscription': '1', 'coins': '0', 'invites': '0'},
+      'assistant': '',
+    })));
+    await t.pump(const Duration(milliseconds: 300));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/07_admin.png'));
+  });
 
   testWidgets('admin chat', (t) async => shot(
       t,

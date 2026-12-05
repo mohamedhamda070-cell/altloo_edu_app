@@ -212,123 +212,6 @@ class _SupportPageState extends State<SupportPage> {
 }
 
 /// لوحة المالك: عدد المستخدمين، قائمة المسجلين، ومحادثة مع أي مستخدم.
-class AdminPage extends StatefulWidget {
-  @visibleForTesting
-  final Map? demo;
-  const AdminPage({super.key, this.demo});
-  @override
-  State<AdminPage> createState() => _AdminPageState();
-}
-
-class _AdminPageState extends State<AdminPage> {
-  int _total = 0;
-  List _users = [];
-  bool _loading = true;
-  String? _err;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    try {
-      final Map r;
-      if (widget.demo != null) {
-        r = widget.demo!;
-      } else {
-        // توكن المالك: لو مفيش توكن بنطلب تسجيل دخول بدل ما الصفحة تفضل فاضية.
-        final tok = await adminCred(interactive: true);
-        if (tok.isEmpty) {
-          if (mounted) setState(() {
-                _loading = false;
-                _err = 'محتاج تسجيل دخول بحساب جوجل.';
-              });
-          return;
-        }
-        r = await rpc('tloo_admin_stats', {'p_secret': tok}) as Map;
-      }
-      if (!mounted) return;
-      setState(() {
-        _total = (r['total'] as num).toInt();
-        _users = r['users'] as List;
-        _loading = false;
-        _err = null;
-      });
-    } catch (_) {
-      if (mounted) setState(() {
-            _loading = false;
-            _err = 'مش قادر أحمّل البيانات. جرّب تاني.';
-          });
-    }
-  }
-
-  String _d(dynamic s) => s == null ? '-' : '$s'.substring(0, 10);
-
-  @override
-  Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        backgroundColor: kBg,
-        appBar: AppBar(title: const Text('لوحة المالك'), backgroundColor: kGoldDark, foregroundColor: Colors.white, actions: [
-          IconButton(onPressed: () {
-            setState(() => _loading = true);
-            _load();
-          }, icon: const Icon(Icons.refresh)),
-        ]),
-        body: _loading
-            ? const Center(child: CircularProgressIndicator(color: kGold))
-            : _err != null
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Text(_err!, textAlign: TextAlign.center, style: const TextStyle(color: kInk, fontSize: 16, height: 1.5)),
-                        const SizedBox(height: 14),
-                        GoldButton(label: 'تسجيل الدخول بجوجل', onTap: () {
-                          setState(() => _loading = true);
-                          _load();
-                        }),
-                      ]),
-                    ),
-                  )
-                : ListView(padding: const EdgeInsets.all(14), children: [
-                    GoldCard(
-                      child: Row(children: [
-                        const Expanded(child: Text('إجمالي المسجلين', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: kInk))),
-                        Text('$_total', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 28, color: kGoldDark)),
-                      ]),
-                    ),
-                    for (final u in _users)
-                      GoldCard(
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _AdminChat(user: u))).then((_) => _load()),
-                        child: Row(children: [
-                          Expanded(
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text((u['name'] ?? '').toString().isEmpty ? 'كود ${u['code']}' : '${u['name']} (${u['code']})${(u['email'] ?? '').toString().isEmpty ? '' : '\n${u['email']}'}',
-                                  style: const TextStyle(fontWeight: FontWeight.w800, color: kInk)),
-                              const SizedBox(height: 4),
-                              Text('سجّل: ${_d(u['created_at'])}   |   دعاه: ${u['invited_by'] ?? 'لا أحد'}   |   دعا: ${u['invited_count']}',
-                                  style: const TextStyle(color: Colors.black54, fontSize: 13)),
-                            ]),
-                          ),
-                          if ((u['msgs'] as num) > 0)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(gradient: kGoldGradient, borderRadius: BorderRadius.circular(12)),
-                              child: Text('${u['msgs']} رسالة', style: const TextStyle(color: Colors.white, fontSize: 12)),
-                            ),
-                          const Icon(Icons.chevron_left, color: kGoldDark),
-                        ]),
-                      ),
-                  ]),
-      ),
-    );
-  }
-}
-
 class _AdminChat extends StatelessWidget {
   final Map user;
   const _AdminChat({required this.user});
@@ -367,3 +250,6 @@ Widget adminChatPreview(Map user, List<List<dynamic>> msgs) => Directionality(
         ),
       ),
     );
+
+/// صفحة محادثة المالك مع طالب (نفس محادثة لوحة التحكم).
+Widget adminChatPage(Map user) => _AdminChat(user: user);

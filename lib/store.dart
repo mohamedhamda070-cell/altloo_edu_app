@@ -1,10 +1,31 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'invite.dart';
+
 const kStages = ['ابتدائي', 'إعدادي', 'ثانوي', 'جامعة'];
 const kSubjects = ['الرياضيات', 'العلوم', 'اللغة العربية', 'الإنجليزي'];
 
 class Store {
   static late SharedPreferences p;
+
+  /// نص المساعد اللي المالك بيعدّله من لوحة التحكم (فاضي = النص الافتراضي).
+  static String assistantText = '';
+  /// مفاتيح التشغيل من السيرفر (subscription / coins / invites).
+  static Map<String, bool> flags = {};
+
+  /// بنقرا الإعدادات العامة من السيرفر في الخلفية، من غير ما نعطّل فتح التطبيق.
+  static Future<void> loadPublic() async {
+    try {
+      final r = await rpc('tloo_public', {});
+      if (r is! Map) return;
+      assistantText = '${r['assistant'] ?? ''}';
+      final f = (r['flags'] as Map?) ?? {};
+      flags = {
+        for (final e in f.entries) '${e.key}': e.value == true || '${e.value}' == '1',
+      };
+    } catch (_) {}
+  }
+
   static Future<void> init() async => p = await SharedPreferences.getInstance();
 
   static String get stage => p.getString('stage') ?? kStages[0];

@@ -8,6 +8,7 @@ import 'theme.dart';
 import 'voice.dart';
 import 'invite.dart';
 import 'invite_gate.dart';
+import 'admin.dart';
 import 'support.dart';
 import 'update.dart';
 import 'login.dart';
@@ -17,6 +18,7 @@ Future<void> main() async {
   await Store.init();
   runApp(const EduApp());
   Dhikr.init();
+  Store.loadPublic();
 }
 
 class EduApp extends StatelessWidget {
@@ -90,7 +92,7 @@ class _ShellState extends State<Shell> {
         hint: 'اكتب للمساعد الذكي...',
         welcome: 'أهلاً بكم في منصة التلو للذكاء الاصطناعي، أنا هنا علشان أساعدك.',
         onceWelcome: true,
-        system: () => assistantSystem,
+        system: () => Store.assistantText.isEmpty ? assistantSystem : Store.assistantText,
         quick: const ['ذاكرلي الدرس', 'نظّم يومي', 'لخصلي البحث', 'اعملي فيديو من صوري'],
         allowImages: true,
       ),
