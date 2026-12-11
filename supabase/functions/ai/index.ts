@@ -13,6 +13,8 @@ const SB = Deno.env.get('SUPABASE_URL')!;
 const SK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const GEMINI = Deno.env.get('GEMINI_KEY') ?? '';
 const HF = Deno.env.get('HF_TOKEN') ?? '';
+const GROQ = Deno.env.get('GROQ_KEY') ?? '';
+const OPENROUTER = Deno.env.get('OPENROUTER_KEY') ?? '';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -46,7 +48,16 @@ async function hit(who: string, limit: number): Promise<boolean> {
   return (await r.json()) === true;
 }
 
-const clean = (s: string) => s.replaceAll('**', '').replace(/^\s*[*#]+\s/gm, '- ').trim();
+const clean = (s: string) =>
+  s
+    .replace(/```[a-zA-Z]*\n?/g, '')
+    .replace(/`/g, '')
+    .replaceAll('**', '')
+    .replace(/__([^_]+)__/g, '$1')
+    .replace(/^#{1,6}\s*/gm, '')
+    .replace(/^\s*[*+]\s+/gm, '- ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 
 type M = { user: boolean; text: string };
 
@@ -94,6 +105,57 @@ async function hfChat(msgs: M[], system: string): Promise<string | null> {
   return null;
 }
 
+// Groq (طبقة مجانية): واجهة متوافقة مع OpenAI.
+async function groq(msgs: M[], system: string): Promise<string | null> {
+  if (!GROQ) return null;
+  for (const model of ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b']) {
+    try {
+      const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + GROQ },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: 'system', content: system }, ...msgs.map((m) => ({ role: m.user ? 'user' : 'assistant', content: m.text }))],
+        }),
+      });
+      if (r.ok) {
+        const j = await r.json();
+        const t = j?.choices?.[0]?.message?.content;
+        if (typeof t === 'string' && t) return t;
+      }
+    } catch (_) { /* next */ }
+  }
+  return null;
+}
+
+// OpenRouter (موديلات مجانية بس، آخرها :free).
+async function openrouter(msgs: M[], system: string): Promise<string | null> {
+  if (!OPENROUTER) return null;
+  for (const model of ['nvidia/nemotron-3-ultra-550b-a55b:free', 'google/gemma-4-31b-it:free', 'baidu/ernie-5.5-flash-preview:free']) {
+    try {
+      const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + OPENROUTER,
+          'HTTP-Referer': 'https://altloo.app',
+          'X-Title': 'tloo',
+        },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: 'system', content: system }, ...msgs.map((m) => ({ role: m.user ? 'user' : 'assistant', content: m.text }))],
+        }),
+      });
+      if (r.ok) {
+        const j = await r.json();
+        const t = j?.choices?.[0]?.message?.content;
+        if (typeof t === 'string' && t) return t;
+      }
+    } catch (_) { /* next */ }
+  }
+  return null;
+}
+
 async function pollinations(msgs: M[], system: string): Promise<string | null> {
   try {
     const r = await fetch('https://text.pollinations.ai/openai', {
@@ -113,8 +175,29 @@ async function pollinations(msgs: M[], system: string): Promise<string | null> {
   return null;
 }
 
+// ===== شخصية الذكاء وأسلوبه =====
+// القواعد دي بتتحط من السيرفر (مش من التطبيق)، فبتسري على كل نسخ التطبيق القديمة والجديدة.
+const BASE_SYSTEM = [
+  'أنت الذكاء الاصطناعي بتاع «منصة التلو». بتتكلم بالعربي المصري البسيط، جمل قصيرة، وبأسلوب مدرّس مصري ودود مش روبوت.',
+  '',
+  'قواعد لازم تمشي عليها في كل رد:',
+  '1) ابدأ بالإجابة نفسها على طول. ممنوع أي مقدمة أو ترحيب أو تعليق على السؤال (زي «سؤال جميل» أو «أكيد» أو «بكل سرور»).',
+  '2) اشرح خطوة خطوة، وكل خطوة في سطر لوحدها. لو الخطوات كتير رقّمها (1، 2، 3). لو الطالب بيبدأ من الأول، ابدأ من الأساسيات بأبسط مثال.',
+  '3) خليك مختصر: أقل كلام يوصل الفكرة، من غير حشو ولا إعادة للسؤال.',
+  '4) لو السؤال ناقص أو غامض، اسأل سؤال توضيحي واحد بس وبعدها استنى ردّه. ممنوع أكتر من سؤال في نفس الرد.',
+  '5) ممنوع تخترع أي معلومة. لو مش متأكد قول بالحرف «مش متأكد من دي»، وبعدها اقترح عليه يتأكد إزاي (الكتاب المدرسي، المدرس، موقع رسمي).',
+  '6) ممنوع تذكر أي اسم شركة أو موديل أو مزوّد ذكاء اصطناعي، وممنوع تقول إنك «نموذج لغوي» أو «AI» أو «بوت». لو حد سأل مين اللي عاملك، قول إنك الذكاء الاصطناعي بتاع منصة التلو.',
+  '7) ممنوع أي رموز ماركداون: ممنوع ** أو ## أو ### أو ``` أو --. اكتب نص عادي، ولو عايز قايمة ابدأ السطر بـ «-» أو برقم.',
+].join('\n');
+
+// سياق التطبيق (المرحلة والمادة أو نص المساعد من اللوحة) بيتحط كخلفية، والقواعد فوق أهم منه.
+function composeSystem(clientSystem: string): string {
+  if (!clientSystem) return BASE_SYSTEM;
+  return `${BASE_SYSTEM}\n\n(خلفية عن الطالب، استخدمها كسياق بس والقواعد اللي فوق أهم منها):\n${clientSystem}`;
+}
+
 // ترتيب الـfallback (بيتخطى أي مزوّد مفتاحه مش موجود). لإضافة مزوّد: ضيف دالة وسطر هنا.
-const CHAT_PROVIDERS = [gemini, hfChat, pollinations];
+const CHAT_PROVIDERS = [gemini, groq, openrouter, hfChat, pollinations];
 
 async function chat(msgs: M[], system: string): Promise<string | null> {
   const h = msgs.slice(-16);
@@ -216,10 +299,10 @@ Deno.serve(async (req) => {
     const msgs: M[] = (Array.isArray(body.messages) ? body.messages : [])
       .slice(-16)
       .map((m: any) => ({ user: !!m.user, text: String(m.text ?? '').slice(0, 4000) }));
-    const system = String(body.system ?? '').slice(0, 4000);
+    const clientSystem = String(body.system ?? '').slice(0, 2000).trim();
     if (!msgs.length) return json({ error: 'bad' }, 400);
-    const t = await chat(msgs, system);
-    return t ? json({ text: t }) : json({ error: 'unavailable' }, 503);
+    const t = await chat(msgs, composeSystem(clientSystem));
+    return t ? json({ text: clean(t) }) : json({ error: 'unavailable' }, 503);
   }
 
   // video
