@@ -191,10 +191,108 @@ const BASE_SYSTEM = [
 ].join('\n');
 
 // سياق التطبيق (المرحلة والمادة أو نص المساعد من اللوحة) بيتحط كخلفية، والقواعد فوق أهم منه.
-function composeSystem(clientSystem: string): string {
-  if (!clientSystem) return BASE_SYSTEM;
-  return `${BASE_SYSTEM}\n\n(خلفية عن الطالب، استخدمها كسياق بس والقواعد اللي فوق أهم منها):\n${clientSystem}`;
+function composeSystem(clientSystem: string, memory = ''): string {
+  let s = BASE_SYSTEM;
+  if (memory) {
+    s += `\n\n(معلومات مؤكدة عن الطالب قالها بنفسه في محادثات سابقة. اعتبرها حقائق واستخدمها على طول لو ليها علاقة بالسؤال، ومتقولش إنك مش عارفها أو إنه لسه ما قالهاش:\n${memory}`;
+  }
+  if (clientSystem) {
+    s += `\n\n(خلفية عن الطالب، استخدمها كسياق بس والقواعد اللي فوق أهم منها):\n${clientSystem}`;
+  }
+  return s;
 }
+
+// ===== الذاكرة: ملخص قصير + حقائق ثابتة + آخر كلام للطالب =====
+// المسجل: صف في tloo_memory بمفتاح الإيميل المتحقق من توكن جوجل. الزائر: نفس الجدول بمفتاح g:<device> وبينتهي وقته.
+const MEM_HEAD = { apikey: SK, Authorization: `Bearer ${SK}`, 'Content-Type': 'application/json' };
+const MEM_EVERY = 5; // نلخص كل ٥ رسائل مش كل رسالة (تكلفة أقل)
+const MEM_TTL = 6 * 60 * 60 * 1000;
+
+type Mem = { summary: string; facts: string; turns: number; recent: string };
+
+const isGuestKey = (k: string) => k.startsWith('g:');
+
+async function memLoad(key: string): Promise<Mem | null> {
+  try {
+    const r = await fetch(
+      `${SB}/rest/v1/tloo_memory?user_id=eq.${encodeURIComponent(key)}&select=summary,facts,turns,recent,updated_at`,
+      { headers: MEM_HEAD },
+    );
+    if (!r.ok) return null;
+    const a = await r.json();
+    if (!Array.isArray(a) || !a[0]) return null;
+    const row = a[0];
+    // ذاكرة الزائر مؤقتة: لو قديمة بقت منتهية
+    if (isGuestKey(key) && row.updated_at && Date.now() - Date.parse(row.updated_at) > MEM_TTL) {
+      await memDel(key);
+      return null;
+    }
+    return { summary: row.summary ?? '', facts: row.facts ?? '', turns: row.turns ?? 0, recent: row.recent ?? '' };
+  } catch (_) {
+    return null;
+  }
+}
+
+async function memSave(key: string, m: Mem): Promise<void> {
+  try {
+    await fetch(`${SB}/rest/v1/tloo_memory?on_conflict=user_id`, {
+      method: 'POST',
+      headers: { ...MEM_HEAD, Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify([{
+        user_id: key,
+        summary: m.summary,
+        facts: m.facts,
+        turns: m.turns,
+        recent: m.recent,
+        updated_at: new Date().toISOString(),
+      }]),
+    });
+  } catch (_) { /* الذاكرة مش حرجة للرد */ }
+}
+
+async function memDel(key: string): Promise<void> {
+  try {
+    await fetch(`${SB}/rest/v1/tloo_memory?user_id=eq.${encodeURIComponent(key)}`, { method: 'DELETE', headers: MEM_HEAD });
+  } catch (_) { /* noop */ }
+}
+
+function memText(m: Mem | null): string {
+  if (!m) return '';
+  const p: string[] = [];
+  if (m.facts && m.facts.trim()) p.push('حقائق ثابتة عنه: ' + m.facts.trim());
+  if (m.summary && m.summary.trim()) p.push('ملخص محادثات سابقة: ' + m.summary.trim());
+  if (m.recent && m.recent.trim()) p.push('كلام الطالب نفسه في محادثات سابقة: ' + m.recent.trim());
+  return p.join('\n');
+}
+
+// تلخيص رخيص: نفس سلسلة المزوّدين، رد واحد صغير.
+async function memSummarize(m: Mem | null, msgs: M[]): Promise<Mem | null> {
+  const convo = msgs.map((x) => (x.user ? 'الطالب: ' : 'المساعد: ') + x.text).join('\n').slice(-4000);
+  const p = [
+    'لخص المحادثة دي في سطرين بالعربي المصري، واستخرج الحقائق الثابتة عن الطالب (اسمه، مرحلته، مواده، مستواه، نقط ضعفه).',
+    'رد بـJSON بس بالشكل ده من غير أي كلام تاني: {"summary":"...","facts":"..."}',
+    'لو مفيش حقيقة ثابتة جديدة خلي facts زي الحقائق القديمة.',
+    'ملخص قديم: ' + (m?.summary || 'مفيش'),
+    'حقائق قديمة: ' + (m?.facts || 'مفيش'),
+    'المحادثة:',
+    convo,
+  ].join('\n');
+  const t = await chat([{ user: true, text: p }], 'أنت بتلخص بدقة. رد بـJSON بس من غير أي كلام تاني.');
+  if (!t) return null;
+  try {
+    const j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
+    const summary = String(j.summary ?? '').slice(0, 400);
+    const facts = String(j.facts ?? '').slice(0, 400);
+    if (!summary && !facts) return null;
+    return { summary, facts, turns: 0, recent: '' };
+  } catch (_) {
+    return null;
+  }
+}
+
+// لو الطالب طلب يمسح ذاكرته بكلامه العادي (من غير زرار في التطبيق).
+const FORGET = ['امسح ذاكرتك', 'امسح ذاكرتي', 'امسح كل حاجة عني', 'امسح معلوماتي', 'امسح اللي فاكره عني', 'مسح الذاكرة', 'انسى كل حاجة عني', 'امسح بياناتي'];
+
 
 // ترتيب الـfallback (بيتخطى أي مزوّد مفتاحه مش موجود). لإضافة مزوّد: ضيف دالة وسطر هنا.
 const CHAT_PROVIDERS = [gemini, groq, openrouter, hfChat, pollinations];
@@ -280,12 +378,19 @@ Deno.serve(async (req) => {
   let body: any;
   try { body = await req.json(); } catch (_) { return json({ error: 'bad' }, 400); }
   const action = body?.action;
-  if (action !== 'chat' && action !== 'video') return json({ error: 'bad' }, 400);
+  if (action !== 'chat' && action !== 'video' && action !== 'memory_delete') return json({ error: 'bad' }, 400);
 
   const email = await verifyGoogle(req.headers.get('x-g-token') ?? '');
   const device = (req.headers.get('x-device') ?? '').slice(0, 64);
   const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || 'noip';
   const kind = action as 'chat' | 'video';
+
+  // مسح الذاكرة: مش بياخد من حد الرسائل، وشغال للمسجل والزائر.
+  if (action === 'memory_delete') {
+    if (!email && !device) return json({ error: 'auth' }, 401);
+    await memDel(email || 'g:' + device);
+    return json({ ok: true });
+  }
 
   if (email) {
     if (!(await hit(`${kind}:u:${email}`, LIMITS.login[kind]))) return json({ error: 'limit' }, 429);
@@ -301,7 +406,39 @@ Deno.serve(async (req) => {
       .map((m: any) => ({ user: !!m.user, text: String(m.text ?? '').slice(0, 4000) }));
     const clientSystem = String(body.system ?? '').slice(0, 2000).trim();
     if (!msgs.length) return json({ error: 'bad' }, 400);
-    const t = await chat(msgs, composeSystem(clientSystem));
+    const memKey = email || 'g:' + device;
+    const lastUser = [...msgs].reverse().find((m) => m.user)?.text ?? '';
+    const norm = lastUser.replace(/\s+/g, ' ').trim();
+    if (FORGET.some((f) => norm.includes(f))) {
+      await memDel(memKey);
+      return json({ text: 'مسحت كل حاجة كنت فاكرها عنك. تقدر تبدأ من الأول.' });
+    }
+    const cur = msgs
+      .filter((m) => m.user)
+      .slice(-6)
+      .map((m) => m.text.replace(/\s+/g, ' ').trim().slice(0, 250))
+      .join(' | ');
+    const stored = await memLoad(memKey);
+    const memForPrompt: Mem = stored ?? { summary: '', facts: '', turns: 0, recent: '' };
+    const recentForSave = [stored?.recent ?? '', cur].filter(Boolean).join(' | ').slice(-800);
+    const t = await chat(msgs, composeSystem(clientSystem, memText(memForPrompt)));
+    if (t) {
+      const turns = (stored?.turns ?? 0) + 1;
+      await memSave(memKey, { summary: stored?.summary ?? '', facts: stored?.facts ?? '', turns, recent: recentForSave });
+      if (turns >= MEM_EVERY) {
+        const job = memSummarize(stored, msgs)
+          .then((sm) => memSave(memKey, {
+            summary: sm?.summary ?? stored?.summary ?? '',
+            facts: sm?.facts ?? stored?.facts ?? '',
+            turns: 0,
+            recent: '',
+          }))
+          .catch(() => {});
+        try {
+          (globalThis as any).EdgeRuntime?.waitUntil?.(job);
+        } catch (_) { /* بدون waitUntil بيكمل في الخلفية */ }
+      }
+    }
     return t ? json({ text: clean(t) }) : json({ error: 'unavailable' }, 503);
   }
 
